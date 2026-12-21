@@ -39,6 +39,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
 
@@ -68,8 +69,11 @@ class ExtensionManager(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val extDir = File(context.filesDir, "extensions").apply { mkdirs() }
+    private val stagingDir = File(extDir, "staging").apply { mkdirs() }
     private val optRoot = File(context.codeCacheDir, "gungun_extensions").apply { mkdirs() }
     private val nativeLibRoot = File(context.filesDir, "ext_native_libs").apply { mkdirs() }
+
+    private val stagedPackages = ConcurrentHashMap<String, Pair<File, ExtensionPreview>>()
 
     private val loaded = ConcurrentHashMap<String, GungunMusicExtension>()
     @Volatile
@@ -93,7 +97,7 @@ class ExtensionManager(
 
     private suspend fun restoreInstalled() {
         try {
-            seedBundledExtensions()
+            cleanupStagedFiles()
             val entities = runCatching { dao.getAll() }.getOrDefault(emptyList())
             val active = mutableListOf<InstalledExtension>()
             for (entity in entities) {
@@ -118,102 +122,148 @@ class ExtensionManager(
         }
     }
 
-    /** Ensures all bundled `.eapk`/`.apk` files from `assets/extensions/` are present on disk & in DB. */
-    private suspend fun seedBundledExtensions() {
-        val assetFiles = runCatching { context.assets.list(BUNDLED_ASSETS_DIR)?.toList().orEmpty() }
-            .getOrDefault(emptyList())
-            .filter { it.endsWith(".eapk") || it.endsWith(".apk") || it.endsWith(".zip") || it.endsWith(".jar") }
-        val existingIds = runCatching { dao.getAll() }.getOrDefault(emptyList())
-            .filter { File(extDir, it.fileName).isFile }
-            .map { it.id }
-            .toMutableSet()
-        for (assetName in assetFiles) {
-            val tempFile = File(extDir, "bundled_${System.currentTimeMillis()}_$assetName")
-            try {
-                context.assets.open("$BUNDLED_ASSETS_DIR/$assetName").use { input ->
-                    tempFile.outputStream().use { output -> input.copyTo(output) }
-                }
-                if (tempFile.length() == 0L) continue
-                val manifest = parseManifest(tempFile)
-                if (!existingIds.contains(manifest.id)) {
-                    val fileName = "${manifest.id}.pkg"
-                    val target = File(extDir, fileName)
-                    if (target.exists()) target.setWritable(true)
-                    tempFile.copyTo(target, overwrite = true)
-                    target.setReadOnly()
-                    val entity = ExtensionEntity(
-                        id = manifest.id,
-                        name = manifest.name,
-                        version = manifest.version,
-                        entryClass = manifest.entryClass,
-                        fileName = fileName,
-                        description = manifest.description,
-                        enabled = true,
-                        installedAtMs = System.currentTimeMillis()
-                    )
-                    dao.upsert(entity)
-                    existingIds.add(manifest.id)
-                }
-            } catch (t: Throwable) {
-                // Do not permanently mark as seeded on failure so it retries next launch.
-                android.util.Log.e("ExtensionManager", "Failed to seed bundled extension $assetName", t)
-            } finally {
-                if (tempFile.exists()) {
-                    tempFile.setWritable(true)
-                    tempFile.delete()
+    /** Removes any leftover unconfirmed extension files from the staging directory. */
+    private fun cleanupStagedFiles() {
+        stagedPackages.clear()
+        runCatching {
+            stagingDir.listFiles()?.forEach { file ->
+                if (file.isFile) {
+                    file.setWritable(true)
+                    file.delete()
                 }
             }
         }
     }
 
-    /** Installs (or replaces) an extension from a user-picked file URI. */
-    suspend fun install(uri: Uri): Result<InstalledExtension> = withContext(Dispatchers.IO) {
+    /**
+     * Copies a user-picked extension file to a staging area, validates archive structure,
+     * path safety, size/decompression limits, and manifest metadata, and computes a SHA-256
+     * integrity digest — WITHOUT loading or executing any extension code.
+     *
+     * Call [confirmInstall] only after explicit user consent.
+     */
+    suspend fun stageAndInspect(
+        uri: Uri,
+        sourceLabel: String = "Local file"
+    ): Result<ExtensionPreview> = withContext(Dispatchers.IO) {
         runCatching {
-            val tempFile = File(extDir, "incoming_${System.currentTimeMillis()}.pkg")
+            val stagingId = UUID.randomUUID().toString()
+            val stagedFile = File(stagingDir, "staged_$stagingId.pkg")
             try {
                 val input = context.contentResolver.openInputStream(uri)
                     ?: error("Cannot open the selected file.")
                 input.use { source ->
-                    tempFile.outputStream().use { target -> source.copyTo(target) }
+                    stagedFile.outputStream().use { target ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            val read = source.read(buffer)
+                            if (read <= 0) break
+                            total += read
+                            if (total > ExtensionValidator.MAX_ARCHIVE_BYTES) {
+                                error("Extension archive exceeds the ${ExtensionValidator.MAX_ARCHIVE_BYTES / (1024 * 1024)} MB size limit.")
+                            }
+                            target.write(buffer, 0, read)
+                        }
+                    }
                 }
-                if (tempFile.length() == 0L) error("The selected file is empty.")
-
-                val manifest = parseManifest(tempFile)
-                val id = manifest.id
-
-                if (loaded.containsKey(id)) unload(id)
-                runCatching { dao.delete(id) }
-
-                val fileName = "$id.pkg"
-                val target = File(extDir, fileName)
-                if (target.exists()) target.setWritable(true)
-                tempFile.copyTo(target, overwrite = true)
-                target.setReadOnly()
-                val entity = ExtensionEntity(
-                    id = id,
-                    name = manifest.name,
-                    version = manifest.version,
-                    entryClass = manifest.entryClass,
-                    fileName = fileName,
-                    description = manifest.description,
-                    enabled = true,
-                    installedAtMs = System.currentTimeMillis()
+                val preview = ExtensionValidator.validate(
+                    file = stagedFile,
+                    stagingId = stagingId,
+                    sourceLabel = sourceLabel
                 )
-                try {
-                    ensureLoaded(entity, fresh = true)
-                    dao.upsert(entity)
-                    publish()
-                    entity.toInstalled()
-                } catch (t: Throwable) {
-                    unload(id)
-                    target.delete()
-                    runCatching { dao.delete(id) }
-                    publish()
-                    throw t
+                stagedPackages[stagingId] = stagedFile to preview
+                preview
+            } catch (t: Throwable) {
+                if (stagedFile.exists()) {
+                    stagedFile.setWritable(true)
+                    stagedFile.delete()
                 }
-            } finally {
-                if (tempFile.exists()) tempFile.delete()
+                throw t
             }
+        }
+    }
+
+    /**
+     * Completes installation of a previously staged extension AFTER the user has explicitly
+     * reviewed and approved the consent screen.
+     */
+    suspend fun confirmInstall(stagingId: String): Result<InstalledExtension> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val (stagedFile, preview) = stagedPackages.remove(stagingId)
+                    ?: error("Pending extension package is no longer available.")
+                try {
+                    installValidatedFile(stagedFile, preview)
+                } finally {
+                    if (stagedFile.exists()) {
+                        stagedFile.setWritable(true)
+                        stagedFile.delete()
+                    }
+                }
+            }
+        }
+
+    /** Cancels and deletes a staged extension package that the user declined to install. */
+    suspend fun cancelStagedInstall(stagingId: String) = withContext(Dispatchers.IO) {
+        val removed = stagedPackages.remove(stagingId)
+        removed?.first?.let { file ->
+            runCatching {
+                if (file.exists()) {
+                    file.setWritable(true)
+                    file.delete()
+                }
+            }
+        }
+    }
+
+    /**
+     * Validates and installs (or replaces) an extension from a user-picked file URI.
+     * Prefer the two-step [stageAndInspect] + [confirmInstall] flow in UI code so the user
+     * always sees an explicit consent screen before any extension code executes.
+     */
+    suspend fun install(uri: Uri): Result<InstalledExtension> = withContext(Dispatchers.IO) {
+        val preview = stageAndInspect(uri).getOrElse { return@withContext Result.failure(it) }
+        confirmInstall(preview.stagingId)
+    }
+
+    private suspend fun installValidatedFile(
+        sourceFile: File,
+        preview: ExtensionPreview
+    ): InstalledExtension {
+        val id = preview.id
+        if (loaded.containsKey(id)) unload(id)
+        runCatching { dao.delete(id) }
+
+        val fileName = "$id.pkg"
+        val target = File(extDir, fileName)
+        if (target.exists()) target.setWritable(true)
+        sourceFile.copyTo(target, overwrite = true)
+        target.setReadOnly()
+        val entity = ExtensionEntity(
+            id = id,
+            name = preview.name,
+            version = preview.version,
+            entryClass = preview.entryClass,
+            fileName = fileName,
+            description = preview.description,
+            enabled = true,
+            installedAtMs = System.currentTimeMillis()
+        )
+        return try {
+            ensureLoaded(entity, fresh = true)
+            dao.upsert(entity)
+            publish()
+            entity.toInstalled()
+        } catch (t: Throwable) {
+            unload(id)
+            if (target.exists()) {
+                target.setWritable(true)
+                target.delete()
+            }
+            runCatching { dao.delete(id) }
+            publish()
+            throw t
         }
     }
 
@@ -419,6 +469,7 @@ class ExtensionManager(
         val abis = Build.SUPPORTED_ABIS.orEmpty()
         if (abis.isEmpty()) return null
         val outDir = File(nativeLibRoot, extId)
+        val outCanonical = outDir.canonicalPath
         var extracted = false
         ZipFile(file).use { zip ->
             for (abi in abis) {
@@ -426,10 +477,18 @@ class ExtensionManager(
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
-                    if (!entry.isDirectory && entry.name.startsWith(prefix) && entry.name.endsWith(".so")) {
+                    if (!entry.isDirectory &&
+                        ExtensionValidator.isSafeEntryName(entry.name) &&
+                        entry.name.startsWith(prefix) &&
+                        entry.name.endsWith(".so") &&
+                        entry.size <= ExtensionValidator.MAX_SINGLE_ENTRY_BYTES
+                    ) {
                         outDir.mkdirs()
                         val libName = entry.name.substringAfterLast('/')
                         val target = File(outDir, libName)
+                        if (!target.canonicalPath.startsWith(outCanonical + File.separator)) {
+                            continue
+                        }
                         if (!target.exists() || target.length() != entry.size) {
                             zip.getInputStream(entry).use { input ->
                                 target.outputStream().use { output -> input.copyTo(output) }
@@ -622,49 +681,6 @@ class ExtensionManager(
             }
     }
 
-    private data class Manifest(
-        val id: String,
-        val name: String,
-        val version: String,
-        val entryClass: String,
-        val description: String?
-    )
-
-    private fun parseManifest(file: File): Manifest {
-        // 1. Check Gungun-native manifest first.
-        val gungunText = ZipFile(file).use { zip ->
-            zip.getEntry(MANIFEST_NAME)?.let { entry ->
-                zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
-            }
-        }
-        if (gungunText != null) {
-            val json = runCatching { JSONObject(gungunText) }
-                .getOrElse { error("Invalid $MANIFEST_NAME: ${it.message}") }
-            val id = json.optString("id").trim()
-            val name = json.optString("name").trim()
-            val version = json.optString("version").trim().ifBlank { "1.0.0" }
-            val entryClass = json.optString("entryClass").trim()
-            val description = json.optString("description").trim().takeIf { it.isNotEmpty() }
-            if (!id.matches(Regex("^[a-z0-9][a-z0-9._-]{1,40}$"))) {
-                error("Manifest id must be 2-41 chars of a-z, 0-9, dot, dash or underscore.")
-            }
-            if (name.isBlank()) error("Manifest name is required.")
-            if (entryClass.isBlank()) error("Manifest entryClass is required.")
-            return Manifest(id = id, name = name, version = version, entryClass = entryClass, description = description)
-        }
-
-        // 2. Fallback to Echo .eapk/.apk AndroidManifest.xml metadata.
-        val echoMeta = EchoManifestParser.parse(file)
-            ?: error("Not a supported extension: missing $MANIFEST_NAME and Echo AndroidManifest metadata.")
-        return Manifest(
-            id = echoMeta.id,
-            name = echoMeta.name,
-            version = echoMeta.version,
-            entryClass = echoMeta.entryClass,
-            description = echoMeta.description
-        )
-    }
-
     private fun ExtensionEntity.toInstalled(
         supportsSignIn: Boolean = false,
         signedInUserName: String? = null
@@ -681,9 +697,9 @@ class ExtensionManager(
     )
 
     companion object {
-        const val MANIFEST_NAME = "gungun-extension.json"
-        const val DEFAULT_SOURCE_ID = "saavn_music"
+        const val MANIFEST_NAME = ExtensionValidator.MANIFEST_NAME
+        const val DEFAULT_SOURCE_ID = ""
+        @Deprecated("Bundled scraping extensions have been removed.")
         const val YOUTUBE_SOURCE_ID = "youtube_music"
-        private const val BUNDLED_ASSETS_DIR = "extensions"
     }
 }
