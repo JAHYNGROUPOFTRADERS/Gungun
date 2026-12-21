@@ -119,13 +119,24 @@ public final class GungunDownloadClient implements DownloadClient {
                 }
             }
         }
-        Comparator<Streamable.Source.Http> byQualityDesc =
-                (a, b) -> Integer.compare(b.getQuality(), a.getQuality());
-        audioCandidates.sort(byQualityDesc);
-        fallbackCandidates.sort(byQualityDesc);
+        Comparator<Streamable.Source.Http> byM4aThenQuality = (a, b) -> {
+            boolean aM4a = isPreferredM4a(a);
+            boolean bM4a = isPreferredM4a(b);
+            if (aM4a != bM4a) {
+                return aM4a ? -1 : 1;
+            }
+            return Integer.compare(b.getQuality(), a.getQuality());
+        };
+        audioCandidates.sort(byM4aThenQuality);
+        fallbackCandidates.sort(byM4aThenQuality);
 
         if (!audioCandidates.isEmpty()) {
-            return Collections.singletonList(audioCandidates.get(0));
+            Streamable.Source.Http chosen = audioCandidates.get(0);
+            logD("Selected source quality=" + chosen.getQuality()
+                    + " m4aPreferred=" + isPreferredM4a(chosen)
+                    + " title=" + chosen.getTitle()
+                    + " host=" + safeHost(chosen.getRequest().getUrl()));
+            return Collections.singletonList(chosen);
         }
         if (!fallbackCandidates.isEmpty()) {
             return Collections.singletonList(fallbackCandidates.get(0));
@@ -506,6 +517,18 @@ public final class GungunDownloadClient implements DownloadClient {
             super(message);
             this.statusCode = statusCode;
         }
+    }
+
+    private static boolean isPreferredM4a(Streamable.Source.Http source) {
+        String url = source.getRequest() != null && source.getRequest().getUrl() != null
+                ? source.getRequest().getUrl().toLowerCase(Locale.US)
+                : "";
+        String title = source.getTitle() != null ? source.getTitle().toLowerCase(Locale.US) : "";
+        if (title.contains("m4a") || title.contains("mp4") || title.contains("aac")) return true;
+        if (url.contains("mime=audio%2fmp4") || url.contains("mime=audio/mp4")) return true;
+        if (url.contains("itag=140") || url.contains("itag=141") || url.contains("itag=139") || url.contains("itag=256") || url.contains("itag=258")) return true;
+        String cleanPath = url.split("\\?")[0];
+        return cleanPath.endsWith(".m4a") || cleanPath.endsWith(".mp4") || cleanPath.endsWith(".aac");
     }
 
     static String guessExtension(String contentType, String url) {
