@@ -1,0 +1,19 @@
+# Build outputs & Gradle
+Android-project/.gradle/
+Android-project/**/build/
+Android-project/build/
+Android-project/local.properties
+Android-project/.idea/
+*.iml
+.cxx/
+
+# Tooling & scratch
+.freebuff/
+.DS_Store
+*.log
+
+# Large local archives & reverse-engineering dumps
+rea/
+Sitch/
+*.zip
+Gungun/
