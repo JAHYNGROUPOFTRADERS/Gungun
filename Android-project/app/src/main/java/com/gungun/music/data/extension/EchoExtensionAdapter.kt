@@ -8,6 +8,8 @@ import com.gungun.music.domain.model.SourceShelf
 import com.gungun.music.domain.model.SourceType
 import com.gungun.music.domain.model.Track
 import com.gungun.music.extension.GungunMusicExtension
+import com.gungun.music.security.NetworkSecurityPolicy
+import com.gungun.music.security.SecureCredentialStore
 import dev.brahmkshatriya.echo.common.clients.AlbumClient
 import dev.brahmkshatriya.echo.common.clients.ExtensionClient
 import dev.brahmkshatriya.echo.common.clients.HomeFeedClient
@@ -48,7 +50,7 @@ class EchoExtensionAdapter(
 
     private val initMutex = Mutex()
     private var initialized = false
-    private var prefs: SharedPreferences? = null
+    private var credentialStore: SecureCredentialStore? = null
 
     val supportsWebViewLogin: Boolean
         get() = client is LoginClient.WebView
@@ -60,9 +62,9 @@ class EchoExtensionAdapter(
     private val echoAlbumCache = ConcurrentHashMap<String, Album>()
 
     override fun onAttach(context: Context) {
-        val sp = context.getSharedPreferences("echo_ext_$id", Context.MODE_PRIVATE)
-        prefs = sp
-        runCatching { client.setSettings(SharedPreferencesEchoSettings(sp)) }
+        val store = SecureCredentialStore.createForExtension(context, id)
+        credentialStore = store
+        runCatching { client.setSettings(SharedPreferencesEchoSettings(store)) }
         (client as? LoginClient)?.let { loginClient ->
             restoreSavedUser()?.let { saved ->
                 runCatching { loginClient.setLoginUser(saved) }
@@ -95,9 +97,9 @@ class EchoExtensionAdapter(
     }
 
     private fun saveUser(user: User?) {
-        val sp = prefs ?: return
+        val store = credentialStore ?: return
         if (user == null) {
-            sp.edit().remove(KEY_SAVED_USER).apply()
+            store.remove(KEY_SAVED_USER)
             return
         }
         val json = JSONObject().apply {
@@ -110,11 +112,11 @@ class EchoExtensionAdapter(
                 put("extras", extrasObj)
             }
         }
-        sp.edit().putString(KEY_SAVED_USER, json.toString()).apply()
+        store.putString(KEY_SAVED_USER, json.toString())
     }
 
     private fun restoreSavedUser(): User? {
-        val raw = prefs?.getString(KEY_SAVED_USER, null) ?: return null
+        val raw = credentialStore?.getString(KEY_SAVED_USER) ?: return null
         return runCatching {
             val json = JSONObject(raw)
             val extras = HashMap<String, String>()
@@ -192,22 +194,27 @@ class EchoExtensionAdapter(
         }
 
         var lastError: Throwable? = null
+        var rejectedInsecureReason: String? = null
         for (streamable in serverStreamables) {
             try {
                 val media = trackClient.loadStreamableMedia(streamable, isDownload = false)
                 if (media is Streamable.Media.Server) {
-                    val bestHttp = media.sources
+                    val candidates = media.sources
                         .filterIsInstance<Streamable.Source.Http>()
                         .filter { !it.isVideo }
                         .sortedByDescending { it.quality }
-                        .firstOrNull {
-                            it.request.url.startsWith("https://") || it.request.url.startsWith("http://")
+                    for (candidate in candidates) {
+                        when (val validation = NetworkSecurityPolicy.validateStreamUrl(candidate.request.url)) {
+                            is NetworkSecurityPolicy.UrlValidationResult.Allowed -> {
+                                return ResolvedStream(
+                                    url = validation.normalizedUrl,
+                                    headers = candidate.request.headers
+                                )
+                            }
+                            is NetworkSecurityPolicy.UrlValidationResult.Rejected -> {
+                                rejectedInsecureReason = validation.reason
+                            }
                         }
-                    if (bestHttp != null) {
-                        return ResolvedStream(
-                            url = bestHttp.request.url,
-                            headers = bestHttp.request.headers
-                        )
                     }
                 }
             } catch (t: Throwable) {
@@ -215,7 +222,9 @@ class EchoExtensionAdapter(
             }
         }
         throw IllegalStateException(
-            lastError?.message ?: "$displayName returned no HTTP audio URL for \"${track.title}\".",
+            lastError?.message
+                ?: rejectedInsecureReason
+                ?: "$displayName returned no secure HTTPS audio URL for \"${track.title}\".",
             lastError
         )
     }
@@ -441,29 +450,74 @@ class EchoExtensionAdapter(
         )
     }
 
-    internal class SharedPreferencesEchoSettings(
-        private val prefs: SharedPreferences
+    /**
+     * Echo [Settings] implementation backed by [SecureCredentialStore] (Android Keystore AES-256-GCM).
+     *
+     * Keeps the secondary `SharedPreferences` constructor for source compatibility with
+     * `ExtensionManager.kt` (Agent 1). Agent 1 should migrate to [forExtension] so download-helper
+     * extension settings also use encrypted storage and legacy migration.
+     */
+    internal class SharedPreferencesEchoSettings private constructor(
+        private val store: SecureCredentialStore?,
+        private val fallbackPrefs: SharedPreferences?
     ) : Settings {
-        override fun getString(key: String): String? = prefs.getString(key, null)
+        constructor(store: SecureCredentialStore) : this(store = store, fallbackPrefs = null)
+
+        @Deprecated(
+            message = "Use forExtension(context, extensionId) for Keystore-backed encrypted storage.",
+            replaceWith = ReplaceWith("SharedPreferencesEchoSettings.forExtension(context, extensionId)")
+        )
+        constructor(prefs: SharedPreferences) : this(store = null, fallbackPrefs = prefs)
+
+        override fun getString(key: String): String? =
+            store?.getString(key) ?: fallbackPrefs?.getString(key, null)
+
         override fun putString(key: String, value: String?) {
-            prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+            if (store != null) {
+                store.putString(key, value)
+            } else {
+                fallbackPrefs?.edit()?.apply { if (value == null) remove(key) else putString(key, value) }?.apply()
+            }
         }
 
-        override fun getStringSet(key: String): Set<String>? = prefs.getStringSet(key, null)
+        override fun getStringSet(key: String): Set<String>? =
+            store?.getStringSet(key) ?: fallbackPrefs?.getStringSet(key, null)
+
         override fun putStringSet(key: String, value: Set<String>?) {
-            prefs.edit().apply { if (value == null) remove(key) else putStringSet(key, value) }.apply()
+            if (store != null) {
+                store.putStringSet(key, value)
+            } else {
+                fallbackPrefs?.edit()?.apply { if (value == null) remove(key) else putStringSet(key, value) }?.apply()
+            }
         }
 
         override fun getInt(key: String): Int? =
-            if (prefs.contains(key)) prefs.getInt(key, 0) else null
+            if (store != null) store.getInt(key)
+            else if (fallbackPrefs?.contains(key) == true) fallbackPrefs.getInt(key, 0) else null
+
         override fun putInt(key: String, value: Int?) {
-            prefs.edit().apply { if (value == null) remove(key) else putInt(key, value) }.apply()
+            if (store != null) {
+                store.putInt(key, value)
+            } else {
+                fallbackPrefs?.edit()?.apply { if (value == null) remove(key) else putInt(key, value) }?.apply()
+            }
         }
 
         override fun getBoolean(key: String): Boolean? =
-            if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+            if (store != null) store.getBoolean(key)
+            else if (fallbackPrefs?.contains(key) == true) fallbackPrefs.getBoolean(key, false) else null
+
         override fun putBoolean(key: String, value: Boolean?) {
-            prefs.edit().apply { if (value == null) remove(key) else putBoolean(key, value) }.apply()
+            if (store != null) {
+                store.putBoolean(key, value)
+            } else {
+                fallbackPrefs?.edit()?.apply { if (value == null) remove(key) else putBoolean(key, value) }?.apply()
+            }
+        }
+
+        companion object {
+            fun forExtension(context: Context, extensionId: String): SharedPreferencesEchoSettings =
+                SharedPreferencesEchoSettings(SecureCredentialStore.createForExtension(context, extensionId))
         }
     }
 }

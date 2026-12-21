@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.gungun.music.security.NetworkSecurityPolicy
 import com.gungun.music.ui.theme.GungunSpacing
 import com.gungun.music.ui.theme.GungunTheme
 import dev.brahmkshatriya.echo.common.helpers.WebViewRequest
@@ -70,6 +73,18 @@ fun EchoWebViewLoginDialog(
     var inFlight by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
     val intercepted = remember { CopyOnWriteArrayList<NetworkRequest>() }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            intercepted.clear()
+            webViewRef?.apply {
+                stopLoading()
+                destroy()
+            }
+            webViewRef = null
+        }
+    }
 
     fun collectCookieString(url: String): String {
         val cm = CookieManager.getInstance()
@@ -223,8 +238,12 @@ fun EchoWebViewLoginDialog(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            webViewRef = this
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
@@ -266,6 +285,12 @@ fun EchoWebViewLoginDialog(
                                     resourceRequest: WebResourceRequest?
                                 ): Boolean {
                                     val u = resourceRequest?.url?.toString() ?: return false
+                                    val check = NetworkSecurityPolicy.validateAuthUrl(u)
+                                    if (check is NetworkSecurityPolicy.UrlValidationResult.Rejected) {
+                                        loading = false
+                                        onError(check.reason)
+                                        return true
+                                    }
                                     if (request is WebViewRequest.Headers &&
                                         request.interceptUrlRegex.containsMatchIn(u)
                                     ) {
@@ -293,7 +318,13 @@ fun EchoWebViewLoginDialog(
                                 }
                             }
 
-                            loadUrl(request.initialUrl.url, request.initialUrl.headers)
+                            val initialCheck = NetworkSecurityPolicy.validateAuthUrl(request.initialUrl.url)
+                            if (initialCheck is NetworkSecurityPolicy.UrlValidationResult.Allowed) {
+                                loadUrl(initialCheck.normalizedUrl, request.initialUrl.headers)
+                            } else if (initialCheck is NetworkSecurityPolicy.UrlValidationResult.Rejected) {
+                                loading = false
+                                onError(initialCheck.reason)
+                            }
                         }
                     }
                 )

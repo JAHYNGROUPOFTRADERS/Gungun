@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Auto Backup rules for API 26-30.
+    Android backup XML `path` matches exact filenames rather than prefixes.
+    Gungun stores app preferences in DataStore (`files/datastore/gungun_prefs.preferences_pb`)
+    and playlists/favorites/history in Room (`databases/gungun_music.db`).
+    Only dynamic per-extension credential stores (`echo_ext_<id>.xml` and
+    `gungun_secure_ext_<id>.xml`) live under `shared_prefs/`, so excluding the
+    `sharedpref` domain protects all current and future extension credentials
+    while preserving playlists, favorites, history, and user preferences.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>
