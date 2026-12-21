@@ -2,6 +2,7 @@ package com.gungun.music.data.extension
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -419,8 +420,9 @@ class ExtensionManager(
             val merged = if (files.size > 1) dc.merge(progress, ctx, files) else files.first()
             val tagged = runCatching { dc.tag(progress, ctx, merged) }.getOrDefault(merged)
             val ext = tagged.extension.ifBlank { "m4a" }
-            saveFileToMusicDir(tagged, "$safeBase.$ext", guessAudioMime(ext))
-            "Downloaded \"${track.title}\" to Music/Gungun."
+            val savedPath = saveFileToMusicDir(tagged, "$safeBase.$ext", guessAudioMime(ext))
+            runCatching { tagged.delete() }
+            "Downloaded \"${track.title}\" to $savedPath."
         }.fold(
             onSuccess = { OnlineResult.Success(it) },
             onFailure = {
@@ -441,7 +443,7 @@ class ExtensionManager(
         else -> "audio/mp4"
     }
 
-    private fun saveFileToMusicDir(source: File, fileName: String, mimeType: String) {
+    private fun saveFileToMusicDir(source: File, fileName: String, mimeType: String): String {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
@@ -458,11 +460,30 @@ class ExtensionManager(
             values.clear()
             values.put(MediaStore.Audio.Media.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
+            return "Music/Gungun"
         } else {
             @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Gungun")
-            dir.mkdirs()
-            source.copyTo(File(dir, fileName), overwrite = true)
+            val publicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Gungun")
+            val dest = runCatching {
+                publicDir.mkdirs()
+                val target = File(publicDir, fileName)
+                source.copyTo(target, overwrite = true)
+                MediaScannerConnection.scanFile(
+                    context,
+                    arrayOf(target.absolutePath),
+                    arrayOf(mimeType),
+                    null
+                )
+                target
+            }.getOrNull()
+            if (dest != null) return "Music/Gungun"
+
+            // Fallback to app-specific external Music directory if WRITE_EXTERNAL_STORAGE isn't granted
+            val appMusicDir = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "Gungun")
+            appMusicDir.mkdirs()
+            val fallbackTarget = File(appMusicDir, fileName)
+            source.copyTo(fallbackTarget, overwrite = true)
+            return "Gungun Music folder"
         }
     }
 
