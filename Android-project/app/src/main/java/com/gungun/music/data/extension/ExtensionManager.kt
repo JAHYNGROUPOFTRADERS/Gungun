@@ -17,6 +17,7 @@ import com.gungun.music.domain.model.SourceType
 import com.gungun.music.domain.model.StreamingResolver
 import com.gungun.music.domain.model.Track
 import com.gungun.music.extension.GungunMusicExtension
+import com.gungun.music.security.NetworkSecurityPolicy
 import dalvik.system.DexClassLoader
 import dev.brahmkshatriya.echo.common.clients.DownloadClient
 import dev.brahmkshatriya.echo.common.clients.ExtensionClient
@@ -83,7 +84,7 @@ class ExtensionManager(
     private val _downloadReady = MutableStateFlow(false)
     val downloadReady: StateFlow<Boolean> = _downloadReady.asStateFlow()
 
-    private val httpClient = OkHttpClient()
+    private val httpClient = NetworkSecurityPolicy.createSecureOkHttpClient()
 
     private val _extensions = MutableStateFlow<List<InstalledExtension>>(emptyList())
     val extensions: StateFlow<List<InstalledExtension>> = _extensions.asStateFlow()
@@ -536,13 +537,16 @@ class ExtensionManager(
                     ResolvedStream(extension.resolveStreamUrl(originalTrack))
                 }
                 val url = resolved.url.trim()
-                if (url.startsWith("https://") || url.startsWith("http://")) {
-                    OnlineResult.Success(resolved.copy(url = url))
-                } else {
-                    OnlineResult.Error(
-                        message = "Extension returned no playable stream URL.",
-                        kind = OnlineErrorKind.UNAVAILABLE
-                    )
+                when (val check = NetworkSecurityPolicy.validateStreamUrl(url)) {
+                    is NetworkSecurityPolicy.UrlValidationResult.Allowed -> {
+                        OnlineResult.Success(resolved.copy(url = check.normalizedUrl))
+                    }
+                    is NetworkSecurityPolicy.UrlValidationResult.Rejected -> {
+                        OnlineResult.Error(
+                            message = check.reason,
+                            kind = OnlineErrorKind.UNAVAILABLE
+                        )
+                    }
                 }
             } catch (t: Throwable) {
                 OnlineResult.Error(
@@ -632,8 +636,9 @@ class ExtensionManager(
             }
             DownloadClient::class.java.isAssignableFrom(clazz) && !HomeFeedClient::class.java.isAssignableFrom(clazz) -> {
                 val dc = clazz.getDeclaredConstructor().newInstance() as DownloadClient
-                val sp = context.getSharedPreferences("echo_ext_${entity.id}", Context.MODE_PRIVATE)
-                runCatching { dc.setSettings(EchoExtensionAdapter.SharedPreferencesEchoSettings(sp)) }
+                runCatching {
+                    dc.setSettings(EchoExtensionAdapter.SharedPreferencesEchoSettings.forExtension(context, entity.id))
+                }
                 val ready = CompletableDeferred<Boolean>()
                 downloadInitReady = ready
                 downloadClient = dc

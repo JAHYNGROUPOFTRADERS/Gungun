@@ -52,9 +52,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gungun.music.R
 import com.gungun.music.domain.model.PlaybackState
 import com.gungun.music.domain.model.RepeatMode
 import com.gungun.music.ui.components.AlbumArtwork
@@ -114,12 +116,12 @@ fun NowPlayingScreen(
             ) {
                 GlassIconButton(
                     icon = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Minimize player",
+                    contentDescription = stringResource(R.string.label_minimize_player),
                     onClick = onDismiss
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "NOW PLAYING",
+                        text = stringResource(R.string.now_playing_header),
                         style = GungunMonoStyle,
                         color = palette.secondaryText
                     )
@@ -130,7 +132,7 @@ fun NowPlayingScreen(
                 }
                 GlassIconButton(
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                    contentDescription = "Open queue",
+                    contentDescription = stringResource(R.string.label_open_queue),
                     onClick = onOpenQueue
                 )
             }
@@ -172,7 +174,7 @@ fun NowPlayingScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = track?.title ?: "Nothing playing",
+                        text = track?.title ?: stringResource(R.string.now_playing_nothing),
                         style = MaterialTheme.typography.headlineLarge,
                         color = palette.primaryText,
                         maxLines = 1,
@@ -180,7 +182,7 @@ fun NowPlayingScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = track?.let { "${it.artist} · ${it.album}" } ?: "Choose a song from your library",
+                        text = track?.let { "${it.artist} · ${it.album}" } ?: stringResource(R.string.now_playing_choose_song),
                         style = MaterialTheme.typography.bodyLarge,
                         color = palette.secondaryText,
                         maxLines = 1,
@@ -190,7 +192,7 @@ fun NowPlayingScreen(
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Toggle favorite",
+                        contentDescription = stringResource(R.string.label_toggle_favorite),
                         tint = if (isFavorite) palette.accent else palette.secondaryText,
                         modifier = Modifier.size(28.dp)
                     )
@@ -213,7 +215,7 @@ fun NowPlayingScreen(
                     if (playback.sleepTimerRemainingMs != null) {
                         Spacer(modifier = Modifier.width(GungunSpacing.xs))
                         Text(
-                            text = "Timer ${formatDurationMs(playback.sleepTimerRemainingMs)}",
+                            text = stringResource(R.string.now_playing_timer_pill, formatDurationMs(playback.sleepTimerRemainingMs)),
                             style = GungunMonoStyle,
                             color = palette.warning,
                             modifier = Modifier
@@ -272,14 +274,14 @@ fun NowPlayingScreen(
                 IconButton(onClick = onToggleShuffle) {
                     Icon(
                         imageVector = Icons.Rounded.Shuffle,
-                        contentDescription = "Shuffle",
+                        contentDescription = stringResource(R.string.action_shuffle),
                         tint = if (playback.shuffleEnabled) palette.accent else palette.secondaryText,
                         modifier = Modifier.size(26.dp)
                     )
                 }
                 GlassIconButton(
                     icon = Icons.Rounded.SkipPrevious,
-                    contentDescription = "Previous",
+                    contentDescription = stringResource(R.string.label_previous_track),
                     onClick = onPrevious,
                     size = 56.dp,
                     filled = true
@@ -294,14 +296,14 @@ fun NowPlayingScreen(
                 ) {
                     Icon(
                         imageVector = if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (playback.isPlaying) "Pause" else "Play",
+                        contentDescription = stringResource(if (playback.isPlaying) R.string.action_pause else R.string.action_play),
                         tint = palette.onAccent,
                         modifier = Modifier.size(38.dp)
                     )
                 }
                 GlassIconButton(
                     icon = Icons.Rounded.SkipNext,
-                    contentDescription = "Next",
+                    contentDescription = stringResource(R.string.label_next_track),
                     onClick = onNext,
                     size = 56.dp,
                     filled = true
@@ -309,7 +311,7 @@ fun NowPlayingScreen(
                 IconButton(onClick = onCycleRepeat) {
                     Icon(
                         imageVector = if (playback.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        contentDescription = "Repeat mode",
+                        contentDescription = stringResource(R.string.label_repeat_mode),
                         tint = if (playback.repeatMode != RepeatMode.OFF) palette.accent else palette.secondaryText,
                         modifier = Modifier.size(26.dp)
                     )
@@ -332,7 +334,7 @@ fun NowPlayingScreen(
                     if (track?.isOnline == true) {
                         ActionChip(
                             icon = Icons.Rounded.Download,
-                            label = "Save",
+                            label = stringResource(R.string.action_save),
                             onClick = onDownloadCurrent
                         )
                     }
@@ -344,11 +346,15 @@ fun NowPlayingScreen(
                     Box {
                         ActionChip(
                             icon = Icons.Rounded.Bedtime,
-                            label = if (playback.sleepTimerRemainingMs != null) "Timer On" else "Sleep",
+                            label = stringResource(
+                                if (playback.sleepTimerRemainingMs != null) R.string.now_playing_timer_on
+                                else R.string.now_playing_sleep
+                            ),
                             onClick = { showTimerMenu = true }
                         )
                         DropdownMenu(expanded = showTimerMenu, onDismissRequest = { showTimerMenu = false }) {
-                            listOf(null to "Off", 15 to "15 min", 30 to "30 min", 45 to "45 min", 60 to "60 min").forEach { (min, label) ->
+                            val offLabel = stringResource(R.string.now_playing_sleep_off)
+                            listOf(null to offLabel, 15 to stringResource(R.string.now_playing_sleep_minutes, 15), 30 to stringResource(R.string.now_playing_sleep_minutes, 30), 45 to stringResource(R.string.now_playing_sleep_minutes, 45), 60 to stringResource(R.string.now_playing_sleep_minutes, 60)).forEach { (min, label) ->
                                 DropdownMenuItem(
                                     text = { Text(label) },
                                     onClick = {

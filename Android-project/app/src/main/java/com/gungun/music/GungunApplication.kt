@@ -1,6 +1,7 @@
 package com.gungun.music
 
 import android.app.Application
+import com.gungun.music.crash.CrashReporter
 import com.gungun.music.data.extension.ExtensionManager
 import com.gungun.music.data.local.db.GungunDatabase
 import com.gungun.music.data.local.media.MediaStoreScanner
@@ -19,9 +20,14 @@ class GungunApplication : Application() {
         private set
     lateinit var playerManager: GungunPlayerManager
         private set
+    lateinit var crashReporter: CrashReporter
+        private set
 
     override fun onCreate() {
         super.onCreate()
+        crashReporter = CrashReporter.create(this).also {
+            it.installUncaughtExceptionHandler()
+        }
         database = GungunDatabase.getInstance(this)
         preferences = GungunPreferences(this)
         libraryRepository = LibraryRepository(database, MediaStoreScanner(this))

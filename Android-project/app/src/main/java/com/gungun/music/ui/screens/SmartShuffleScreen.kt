@@ -24,7 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.gungun.music.R
 import com.gungun.music.domain.model.AppSettings
 import com.gungun.music.domain.model.ShuffleMode
 import com.gungun.music.ui.components.GlassButton
@@ -61,34 +63,34 @@ fun SmartShuffleScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(GungunSpacing.sm)
                 ) {
-                    GlassIconButton(Icons.Rounded.ArrowBack, "Back", onClick = onBack)
+                    GlassIconButton(Icons.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
                     Column {
-                        Text("Smart Shuffle", style = MaterialTheme.typography.headlineLarge, color = palette.primaryText)
-                        Text("100% on-device shuffle engine", style = MaterialTheme.typography.bodyMedium, color = palette.secondaryText)
+                        Text(stringResource(R.string.shuffle_title), style = MaterialTheme.typography.headlineLarge, color = palette.primaryText)
+                        Text(stringResource(R.string.shuffle_subtitle), style = MaterialTheme.typography.bodyMedium, color = palette.secondaryText)
                     }
                 }
             }
 
             item {
                 ShuffleModeCard(
-                    title = "Smart Shuffle",
-                    subtitle = "Balances favorites, artist spacing, skip history, and recency using weighted randomization.",
+                    title = stringResource(R.string.shuffle_mode_smart_title),
+                    subtitle = stringResource(R.string.shuffle_mode_smart_desc),
                     selected = settings.shuffleMode == ShuffleMode.SMART,
                     onClick = { onSelectMode(ShuffleMode.SMART) }
                 )
             }
             item {
                 ShuffleModeCard(
-                    title = "Pure Shuffle",
-                    subtitle = "True Fisher–Yates random permutation across your queue without bias.",
+                    title = stringResource(R.string.shuffle_mode_pure_title),
+                    subtitle = stringResource(R.string.shuffle_mode_pure_desc),
                     selected = settings.shuffleMode == ShuffleMode.PURE,
                     onClick = { onSelectMode(ShuffleMode.PURE) }
                 )
             }
             item {
                 ShuffleModeCard(
-                    title = "Discovery Shuffle",
-                    subtitle = "Surfaces unplayed and low-play-count gems while keeping a touch of familiarity.",
+                    title = stringResource(R.string.shuffle_mode_discovery_title),
+                    subtitle = stringResource(R.string.shuffle_mode_discovery_desc),
                     selected = settings.shuffleMode == ShuffleMode.DISCOVERY,
                     onClick = { onSelectMode(ShuffleMode.DISCOVERY) }
                 )
@@ -97,14 +99,14 @@ fun SmartShuffleScreen(
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
-                        Text("Tuning Signals", style = MaterialTheme.typography.titleMedium, color = palette.primaryText)
+                        Text(stringResource(R.string.shuffle_tuning_title), style = MaterialTheme.typography.titleMedium, color = palette.primaryText)
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Avoid recently played", style = MaterialTheme.typography.bodyMedium, color = palette.primaryText)
-                                Text("${settings.avoidRecentHours}h", style = GungunMonoStyle, color = palette.accent)
+                                Text(stringResource(R.string.shuffle_avoid_recent), style = MaterialTheme.typography.bodyMedium, color = palette.primaryText)
+                                Text(stringResource(R.string.shuffle_hours_value, settings.avoidRecentHours), style = GungunMonoStyle, color = palette.accent)
                             }
                             Slider(
                                 value = settings.avoidRecentHours.toFloat(),
@@ -116,9 +118,9 @@ fun SmartShuffleScreen(
                                 )
                             )
                         }
-                        SettingSwitchRow("Artist & album spacing", settings.artistSpacingEnabled, onSetArtistSpacing)
-                        SettingSwitchRow("Boost favorite songs", settings.favoriteBoostEnabled, onSetFavoriteBoost)
-                        SettingSwitchRow("Down-rank skipped tracks", settings.skipPenaltyEnabled, onSetSkipPenalty)
+                        SettingSwitchRow(stringResource(R.string.shuffle_artist_spacing), settings.artistSpacingEnabled, onSetArtistSpacing)
+                        SettingSwitchRow(stringResource(R.string.shuffle_favorite_boost), settings.favoriteBoostEnabled, onSetFavoriteBoost)
+                        SettingSwitchRow(stringResource(R.string.shuffle_skip_penalty), settings.skipPenaltyEnabled, onSetSkipPenalty)
                     }
                 }
             }
@@ -126,7 +128,7 @@ fun SmartShuffleScreen(
             item {
                 Spacer(modifier = Modifier.height(GungunSpacing.xs))
                 GlassButton(
-                    text = "Apply to Current Queue",
+                    text = stringResource(R.string.shuffle_apply_queue),
                     icon = Icons.Rounded.AutoAwesome,
                     primary = true,
                     onClick = {
@@ -172,7 +174,7 @@ private fun ShuffleModeCard(
                 )
             }
             if (selected) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = palette.accent)
+                Icon(Icons.Rounded.CheckCircle, contentDescription = stringResource(R.string.label_selected), tint = palette.accent)
             }
         }
     }

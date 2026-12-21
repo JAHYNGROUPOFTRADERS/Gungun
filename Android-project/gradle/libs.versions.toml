@@ -14,6 +14,7 @@ work = "2.12.0"
 retrofit = "3.0.0"
 coil = "3.7.0"
 datastore = "1.2.1"
+echo = "1.0.0"
 junit = "4.13.2"
 
 [libraries]
@@ -63,6 +64,9 @@ coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp"
 
 # DataStore
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+
+# Echo common extension API
+echo-common-android = { group = "dev.brahmkshatriya.echo", name = "common-android", version.ref = "echo" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }

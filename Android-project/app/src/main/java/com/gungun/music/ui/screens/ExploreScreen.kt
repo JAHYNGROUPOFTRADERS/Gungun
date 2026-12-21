@@ -68,11 +68,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
+import com.gungun.music.R
 import com.gungun.music.data.extension.ExtensionPreview
 import com.gungun.music.domain.model.PlaybackState
 import com.gungun.music.domain.model.SourceCollection
@@ -96,11 +98,11 @@ import com.gungun.music.ui.theme.GungunTheme
 import dev.brahmkshatriya.echo.common.helpers.WebViewRequest
 import dev.brahmkshatriya.echo.common.models.User
 
-private enum class YtFilterChip(val label: String) {
-    ALL("All"),
-    PLAYLISTS("Your Library"),
-    TRENDING("Trending"),
-    HISTORY("History")
+private enum class YtFilterChip(val labelRes: Int) {
+    ALL(R.string.explore_chip_all),
+    PLAYLISTS(R.string.explore_chip_library),
+    TRENDING(R.string.explore_chip_trending),
+    HISTORY(R.string.explore_chip_history)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -171,9 +173,10 @@ fun ExploreScreen(
 
     // WebView login dialog for sources implementing LoginClient.WebView.
     loginRequest?.let { (sourceId, req) ->
-        val label = onlineState.extensions.firstOrNull { it.id == sourceId }?.name ?: "Account"
+        val label = onlineState.extensions.firstOrNull { it.id == sourceId }?.name
+            ?: stringResource(R.string.account_title)
         EchoWebViewLoginDialog(
-            title = "Sign in to $label",
+            title = stringResource(R.string.explore_sign_in_to, label),
             request = req,
             onSuccess = { user ->
                 loginRequest = null
@@ -191,11 +194,11 @@ fun ExploreScreen(
         AlertDialog(
             onDismissRequest = { loginError = null },
             containerColor = palette.surfaceHigh,
-            title = { Text("Sign-in issue", color = palette.primaryText) },
+            title = { Text(stringResource(R.string.explore_sign_in_issue), color = palette.primaryText) },
             text = { Text(msg, color = palette.secondaryText) },
             confirmButton = {
                 TextButton(onClick = { loginError = null }) {
-                    Text("OK", color = palette.accent)
+                    Text(stringResource(R.string.action_ok), color = palette.accent)
                 }
             }
         )
@@ -253,7 +256,7 @@ fun ExploreScreen(
                         horizontalArrangement = Arrangement.spacedBy(GungunSpacing.sm)
                     ) {
                         GlassButton(
-                            text = "Play All",
+                            text = stringResource(R.string.action_play_all),
                             icon = Icons.Rounded.PlayArrow,
                             primary = true,
                             onClick = {
@@ -263,7 +266,7 @@ fun ExploreScreen(
                             modifier = Modifier.weight(1f)
                         )
                         GlassButton(
-                            text = "Shuffle",
+                            text = stringResource(R.string.action_shuffle),
                             icon = Icons.Rounded.Shuffle,
                             onClick = {
                                 onPlayTracks(onlineState.collectionTracks, 0, true)
@@ -274,11 +277,11 @@ fun ExploreScreen(
                     }
                 }
                 when {
-                    onlineState.isLoadingCollection -> LoadingState("Loading tracks…")
+                    onlineState.isLoadingCollection -> LoadingState(stringResource(R.string.explore_loading_tracks))
                     onlineState.collectionTracks.isEmpty() -> EmptyState(
                         icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        title = "No tracks loaded",
-                        message = "This playlist returned no playable items."
+                        title = stringResource(R.string.explore_no_tracks_loaded),
+                        message = stringResource(R.string.explore_no_playable_items)
                     )
                     else -> LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                         itemsIndexed(onlineState.collectionTracks, key = { _, t -> "col_${t.id}" }) { idx, track ->
@@ -307,7 +310,7 @@ fun ExploreScreen(
             containerColor = palette.surfaceHigh,
             title = {
                 Text(
-                    text = "Music Sources",
+                    text = stringResource(R.string.explore_music_sources),
                     style = MaterialTheme.typography.titleLarge,
                     color = palette.primaryText
                 )
@@ -315,7 +318,7 @@ fun ExploreScreen(
             text = {
                 if (onlineState.extensions.isEmpty()) {
                     Text(
-                        text = "No sources available yet. Tap Add to pick a package file.",
+                        text = stringResource(R.string.explore_no_sources_dialog),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.secondaryText
                     )
@@ -388,12 +391,12 @@ fun ExploreScreen(
                     showManageDialog = false
                     installLauncher.launch(arrayOf("*/*"))
                 }) {
-                    Text("Add", color = palette.accent)
+                    Text(stringResource(R.string.action_add), color = palette.accent)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showManageDialog = false }) {
-                    Text("Close", color = palette.secondaryText)
+                    Text(stringResource(R.string.action_close), color = palette.secondaryText)
                 }
             }
         )
@@ -417,13 +420,14 @@ fun ExploreScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isYouTubeMode) "YouTube Music" else "Explore",
+                        text = stringResource(if (isYouTubeMode) R.string.explore_youtube_title else R.string.explore_title),
                         style = MaterialTheme.typography.displayLarge,
                         color = palette.primaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (activeSource != null) {
+                        val signInNotReadyMsg = stringResource(R.string.explore_sign_in_not_ready)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -435,7 +439,7 @@ fun ExploreScreen(
                             )
                             if (activeSource.supportsSignIn && activeSource.signedInUserName == null) {
                                 Text(
-                                    text = "· Sign in",
+                                    text = stringResource(R.string.explore_sign_in_dot),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = palette.primaryText,
                                     modifier = Modifier
@@ -444,7 +448,7 @@ fun ExploreScreen(
                                         .clickable {
                                             val req = onGetLoginRequest(activeSource.id)
                                             if (req != null) loginRequest = activeSource.id to req
-                                            else loginError = "Sign-in is not ready yet. Please try again."
+                                            else loginError = signInNotReadyMsg
                                         }
                                         .padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
@@ -456,15 +460,16 @@ fun ExploreScreen(
                     if (hasSources) {
                         GlassIconButton(
                             icon = Icons.Rounded.Refresh,
-                            contentDescription = "Refresh",
+                            contentDescription = stringResource(R.string.action_refresh),
                             onClick = onRetryTrending
                         )
                         Spacer(modifier = Modifier.width(GungunSpacing.xs))
                     }
                     Box {
+                        val signInNotReadyMenuMsg = stringResource(R.string.explore_sign_in_not_ready)
                         GlassIconButton(
                             icon = Icons.Rounded.MoreVert,
-                            contentDescription = "More options",
+                            contentDescription = stringResource(R.string.action_more_options),
                             onClick = { showMenu = true }
                         )
                         DropdownMenu(
@@ -472,7 +477,7 @@ fun ExploreScreen(
                             onDismissRequest = { showMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Manage sources") },
+                                text = { Text(stringResource(R.string.explore_manage_sources)) },
                                 leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
                                 onClick = {
                                     showMenu = false
@@ -480,7 +485,7 @@ fun ExploreScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Add source") },
+                                text = { Text(stringResource(R.string.explore_add_source)) },
                                 leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                                 onClick = {
                                     showMenu = false
@@ -490,7 +495,7 @@ fun ExploreScreen(
                             if (activeSource?.supportsSignIn == true) {
                                 if (activeSource.signedInUserName == null) {
                                     DropdownMenuItem(
-                                        text = { Text("Sign in to ${activeSource.name}") },
+                                        text = { Text(stringResource(R.string.explore_sign_in_to, activeSource.name)) },
                                         leadingIcon = { Icon(Icons.Rounded.AccountCircle, contentDescription = null) },
                                         onClick = {
                                             showMenu = false
@@ -498,13 +503,13 @@ fun ExploreScreen(
                                             if (req != null) {
                                                 loginRequest = activeSource.id to req
                                             } else {
-                                                loginError = "Sign-in is not ready yet. Please try again."
+                                                loginError = signInNotReadyMenuMsg
                                             }
                                         }
                                     )
                                 } else {
                                     DropdownMenuItem(
-                                        text = { Text("Sign out (${activeSource.signedInUserName})") },
+                                        text = { Text(stringResource(R.string.action_sign_out_user, activeSource.signedInUserName)) },
                                         leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null) },
                                         onClick = {
                                             showMenu = false
@@ -536,7 +541,7 @@ fun ExploreScreen(
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = onDismissMessage) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = palette.secondaryText)
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_dismiss), tint = palette.secondaryText)
                         }
                     }
                 }
@@ -559,7 +564,7 @@ fun ExploreScreen(
                     trailingIcon = {
                         if (onlineState.searchQuery.isNotEmpty()) {
                             IconButton(onClick = { onSearchQueryChange("") }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = palette.secondaryText)
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear), tint = palette.secondaryText)
                             }
                         }
                     },
@@ -583,10 +588,10 @@ fun ExploreScreen(
         // Active search results
         if (onlineState.searchQuery.isNotBlank()) {
             when {
-                onlineState.isSearching -> item { LoadingState("Searching…") }
+                onlineState.isSearching -> item { LoadingState(stringResource(R.string.label_searching)) }
                 onlineState.searchError != null -> item {
                     ErrorState(
-                        title = "Search unavailable",
+                        title = stringResource(R.string.explore_search_unavailable),
                         message = onlineState.searchError,
                         icon = Icons.Rounded.WifiOff,
                         onRetry = { onSearchQueryChange(onlineState.searchQuery) }
@@ -595,12 +600,12 @@ fun ExploreScreen(
                 onlineState.searchTracks.isEmpty() -> item {
                     EmptyState(
                         icon = Icons.Rounded.Search,
-                        title = "No tracks found",
-                        message = "No results for \"${onlineState.searchQuery}\"."
+                        title = stringResource(R.string.explore_no_tracks_found),
+                        message = stringResource(R.string.explore_no_results_for, onlineState.searchQuery)
                     )
                 }
                 else -> {
-                    item { SectionHeader(title = "Results (${onlineState.searchTracks.size})") }
+                    item { SectionHeader(title = stringResource(R.string.explore_results_count, onlineState.searchTracks.size)) }
                     itemsIndexed(onlineState.searchTracks, key = { _, t -> "st_${t.id}" }) { index, track ->
                         SongListItem(
                             track = track,
@@ -623,8 +628,8 @@ fun ExploreScreen(
             item {
                 EmptyState(
                     icon = Icons.Rounded.MusicNote,
-                    title = "No authorized source configured",
-                    message = "Gungun does not bundle unofficial scrapers. Your local music player works offline independently, or you can import a compatible extension from the menu above after reviewing its security details."
+                    title = stringResource(R.string.explore_nothing_here_title),
+                    message = stringResource(R.string.explore_nothing_here_message)
                 )
             }
             return@LazyColumn
@@ -655,7 +660,7 @@ fun ExploreScreen(
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = chip.label,
+                                text = stringResource(chip.labelRes),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (selected) palette.onAccent else palette.primaryText
                             )
@@ -666,6 +671,7 @@ fun ExploreScreen(
 
             if (activeSource?.supportsSignIn == true && activeSource.signedInUserName == null && ytFilter == YtFilterChip.ALL) {
                 item {
+                    val connectNotReadyMsg = stringResource(R.string.explore_sign_in_not_ready)
                     GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -683,16 +689,16 @@ fun ExploreScreen(
                                 modifier = Modifier.size(34.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Connect YouTube Music", style = MaterialTheme.typography.titleMedium, color = palette.primaryText)
-                                Text("See your playlists, liked mixes, and personalized picks.", style = MaterialTheme.typography.bodySmall, color = palette.secondaryText)
+                                Text(stringResource(R.string.explore_connect_youtube), style = MaterialTheme.typography.titleMedium, color = palette.primaryText)
+                                Text(stringResource(R.string.explore_connect_youtube_desc), style = MaterialTheme.typography.bodySmall, color = palette.secondaryText)
                             }
                             GlassButton(
-                                text = "Sign in",
+                                text = stringResource(R.string.action_sign_in),
                                 primary = true,
                                 onClick = {
                                     val req = onGetLoginRequest(activeSource.id)
                                     if (req != null) loginRequest = activeSource.id to req
-                                    else loginError = "Sign-in is not ready yet. Please try again."
+                                    else loginError = connectNotReadyMsg
                                 }
                             )
                         }
@@ -704,7 +710,7 @@ fun ExploreScreen(
             if (ytFilter == YtFilterChip.ALL || ytFilter == YtFilterChip.PLAYLISTS) {
                 onlineState.libraryShelves.forEach { libShelf ->
                     if (libShelf.collections.isNotEmpty()) {
-                        item { SectionHeader(title = libShelf.title.ifBlank { "Your Playlists" }) }
+                        item { SectionHeader(title = libShelf.title.ifBlank { stringResource(R.string.explore_your_playlists) }) }
                         item {
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = GungunSpacing.md),
@@ -720,7 +726,7 @@ fun ExploreScreen(
                         }
                     }
                     if (libShelf.tracks.isNotEmpty()) {
-                        item { SectionHeader(title = libShelf.title.ifBlank { "Liked & Saved" }) }
+                        item { SectionHeader(title = libShelf.title.ifBlank { stringResource(R.string.explore_liked_saved) }) }
                         itemsIndexed(libShelf.tracks.take(8), key = { _, t -> "yt_libtr_${libShelf.id}_${t.id}" }) { idx, track ->
                             SongListItem(
                                 track = track,
@@ -741,7 +747,7 @@ fun ExploreScreen(
             // Recently Played + Most Played
             if (ytFilter == YtFilterChip.ALL || ytFilter == YtFilterChip.HISTORY) {
                 if (recentlyPlayed.isNotEmpty()) {
-                    item { SectionHeader(title = "Recently Played") }
+                    item { SectionHeader(title = stringResource(R.string.explore_recently_played)) }
                     item {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = GungunSpacing.md),
@@ -759,7 +765,7 @@ fun ExploreScreen(
                 }
 
                 if (mostPlayed.isNotEmpty()) {
-                    item { SectionHeader(title = "Most Played") }
+                    item { SectionHeader(title = stringResource(R.string.explore_most_played)) }
                     itemsIndexed(mostPlayed.take(5), key = { _, t -> "yt_mp_${t.id}" }) { index, track ->
                         Row(
                             modifier = Modifier
@@ -793,10 +799,10 @@ fun ExploreScreen(
             // Home Shelves + Trending / Quick Picks
             if (ytFilter == YtFilterChip.ALL || ytFilter == YtFilterChip.TRENDING) {
                 when {
-                    onlineState.isLoadingTrending -> item { LoadingState("Loading YouTube Music…") }
+                    onlineState.isLoadingTrending -> item { LoadingState(stringResource(R.string.explore_loading_youtube)) }
                     onlineState.trendingError != null -> item {
                         ErrorState(
-                            title = "Couldn't load music",
+                            title = stringResource(R.string.explore_could_not_load),
                             message = onlineState.trendingError,
                             icon = Icons.Rounded.WifiOff,
                             onRetry = onRetryTrending
@@ -805,8 +811,8 @@ fun ExploreScreen(
                     onlineState.homeShelves.isEmpty() && onlineState.trendingTracks.isEmpty() -> item {
                         EmptyState(
                             icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                            title = "No picks yet",
-                            message = "Tap Refresh or search above to play music."
+                            title = stringResource(R.string.explore_no_picks_title),
+                            message = stringResource(R.string.explore_no_picks_message)
                         )
                     }
                     onlineState.homeShelves.isNotEmpty() -> {
@@ -831,7 +837,7 @@ fun ExploreScreen(
                                 item {
                                     SectionHeader(
                                         title = shelf.title,
-                                        actionLabel = "Play all",
+                                        actionLabel = stringResource(R.string.action_play_all),
                                         onActionClick = { onPlayTracks(shelf.tracks, 0, false) }
                                     )
                                 }
@@ -854,8 +860,8 @@ fun ExploreScreen(
                     else -> {
                         item {
                             SectionHeader(
-                                title = "Quick Picks & Trending",
-                                actionLabel = "Refresh",
+                                title = stringResource(R.string.explore_quick_picks),
+                                actionLabel = stringResource(R.string.action_refresh),
                                 onActionClick = onRetryTrending
                             )
                         }
@@ -878,7 +884,7 @@ fun ExploreScreen(
         } else {
             // === JIOSAAVN (DEFAULT) DESIGN ===
             if (recentlyPlayed.isNotEmpty()) {
-                item { SectionHeader(title = "Recently Played") }
+                item { SectionHeader(title = stringResource(R.string.explore_recently_played)) }
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = GungunSpacing.md),
@@ -896,10 +902,10 @@ fun ExploreScreen(
             }
 
             when {
-                onlineState.isLoadingTrending -> item { LoadingState("Loading JioSaavn…") }
+                onlineState.isLoadingTrending -> item { LoadingState(stringResource(R.string.explore_loading_jiosaavn)) }
                 onlineState.trendingError != null -> item {
                     ErrorState(
-                        title = "Couldn't load music",
+                        title = stringResource(R.string.explore_could_not_load),
                         message = onlineState.trendingError,
                         icon = Icons.Rounded.WifiOff,
                         onRetry = onRetryTrending
@@ -908,8 +914,8 @@ fun ExploreScreen(
                 onlineState.trendingTracks.isEmpty() && onlineState.homeShelves.isEmpty() -> item {
                     EmptyState(
                         icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        title = "No tracks yet",
-                        message = "Tap Refresh above to reload trending music."
+                        title = stringResource(R.string.explore_no_tracks_yet_title),
+                        message = stringResource(R.string.explore_no_tracks_yet_message)
                     )
                 }
                 else -> {
@@ -917,8 +923,8 @@ fun ExploreScreen(
                     if (onlineState.trendingTracks.isNotEmpty()) {
                         item {
                             SectionHeader(
-                                title = "Featured Spotlight",
-                                actionLabel = "Play all",
+                                title = stringResource(R.string.explore_featured_spotlight),
+                                actionLabel = stringResource(R.string.action_play_all),
                                 onActionClick = { onPlayTracks(onlineState.trendingTracks, 0, false) }
                             )
                         }
@@ -960,8 +966,8 @@ fun ExploreScreen(
 
                     item {
                         SectionHeader(
-                            title = "Trending Songs",
-                            actionLabel = "Refresh",
+                            title = stringResource(R.string.explore_trending_songs),
+                            actionLabel = stringResource(R.string.action_refresh),
                             onActionClick = onRetryTrending
                         )
                     }
@@ -1036,7 +1042,7 @@ private fun SaavnFeatureCard(
                     ) {
                         Icon(
                             Icons.AutoMirrored.Rounded.PlaylistAdd,
-                            contentDescription = "Add to queue",
+                            contentDescription = stringResource(R.string.action_add_to_queue),
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
@@ -1050,7 +1056,7 @@ private fun SaavnFeatureCard(
                     ) {
                         Icon(
                             Icons.Rounded.Download,
-                            contentDescription = "Download",
+                            contentDescription = stringResource(R.string.action_download),
                             tint = palette.accent,
                             modifier = Modifier.size(16.dp)
                         )

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.gungun.music.domain.model.AppSettings
 import com.gungun.music.domain.model.ShuffleMode
+import com.gungun.music.ui.localization.AppLanguage
 import com.gungun.music.ui.theme.GungunAccentPreset
 import com.gungun.music.ui.theme.GungunThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +42,8 @@ class GungunPreferences(private val context: Context) {
         val USER_BIO = stringPreferencesKey("user_bio")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val ACTIVE_SOURCE_ID = stringPreferencesKey("active_source_id")
+        val CRASH_REPORTING_ENABLED = booleanPreferencesKey("crash_reporting_enabled")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
     }
 
     val settingsFlow: Flow<AppSettings> = context.gungunDataStore.data.map { prefs ->
@@ -72,7 +75,9 @@ class GungunPreferences(private val context: Context) {
             userAge = prefs[Keys.USER_AGE] ?: "",
             userBio = prefs[Keys.USER_BIO] ?: "",
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
-            activeSourceId = prefs[Keys.ACTIVE_SOURCE_ID] ?: "saavn_music"
+            activeSourceId = prefs[Keys.ACTIVE_SOURCE_ID] ?: "",
+            crashReportingEnabled = prefs[Keys.CRASH_REPORTING_ENABLED] ?: false,
+            appLanguage = AppLanguage.fromTag(prefs[Keys.APP_LANGUAGE])
         )
     }
 
@@ -105,6 +110,14 @@ class GungunPreferences(private val context: Context) {
 
     suspend fun setActiveSourceId(sourceId: String) {
         context.gungunDataStore.edit { it[Keys.ACTIVE_SOURCE_ID] = sourceId }
+    }
+
+    suspend fun setCrashReportingEnabled(enabled: Boolean) {
+        context.gungunDataStore.edit { it[Keys.CRASH_REPORTING_ENABLED] = enabled }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.gungunDataStore.edit { it[Keys.APP_LANGUAGE] = language.tag }
     }
 
     suspend fun setReducedMotion(enabled: Boolean) {

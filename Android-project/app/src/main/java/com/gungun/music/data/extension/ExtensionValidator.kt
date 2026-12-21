@@ -1,6 +1,6 @@
 package com.gungun.music.data.extension
 
-import org.json.JSONObject
+import com.google.gson.JsonParser
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
@@ -241,18 +241,27 @@ object ExtensionValidator {
         hasNativeLibs: Boolean
     ): ValidatedExtensionManifest {
         if (gungunManifestJson != null) {
-            val json = runCatching { JSONObject(gungunManifestJson) }
-                .getOrElse { error("Invalid $MANIFEST_NAME JSON: ${it.message}") }
-            val id = json.optString("id").trim()
-            val name = json.optString("name").trim()
-            val version = json.optString("version").trim().ifBlank { "1.0.0" }
-            val entryClass = json.optString("entryClass").trim()
-            val description = json.optString("description").trim().takeIf { it.isNotEmpty() }
-            val developer = json.optString("developer").trim()
-                .ifBlank { json.optString("author").trim() }
+            val json = runCatching {
+                val parsed = JsonParser.parseString(gungunManifestJson)
+                if (!parsed.isJsonObject) error("Root JSON must be an object.")
+                parsed.asJsonObject
+            }.getOrElse { error("Invalid $MANIFEST_NAME JSON: ${it.message}") }
+
+            fun optString(key: String): String {
+                val el = json.get(key) ?: return ""
+                return if (el.isJsonPrimitive) el.asString else ""
+            }
+
+            val id = optString("id").trim()
+            val name = optString("name").trim()
+            val version = optString("version").trim().ifBlank { "1.0.0" }
+            val entryClass = optString("entryClass").trim()
+            val description = optString("description").trim().takeIf { it.isNotEmpty() }
+            val developer = optString("developer").trim()
+                .ifBlank { optString("author").trim() }
                 .takeIf { it.isNotEmpty() }
             val apiVersion = if (json.has("apiVersion")) {
-                val v = json.optInt("apiVersion", -1)
+                val v = runCatching { json.get("apiVersion").asInt }.getOrDefault(-1)
                 if (v != SUPPORTED_API_VERSION) {
                     error("Unsupported extension apiVersion: $v (supported: $SUPPORTED_API_VERSION).")
                 }
@@ -273,11 +282,13 @@ object ExtensionValidator {
                 add("Runs inside Gungun app process")
                 add("Network & app-storage access")
                 if (hasNativeLibs) add("Contains native (.so) libraries")
-                val declaredCaps = json.optJSONArray("capabilities")
+                val declaredCaps = json.get("capabilities")?.takeIf { it.isJsonArray }?.asJsonArray
                 if (declaredCaps != null) {
-                    for (i in 0 until declaredCaps.length()) {
-                        val c = declaredCaps.optString(i).trim()
-                        if (c.isNotEmpty()) add(c)
+                    for (item in declaredCaps) {
+                        if (item.isJsonPrimitive) {
+                            val c = item.asString.trim()
+                            if (c.isNotEmpty()) add(c)
+                        }
                     }
                 }
             }.distinct()

@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gungun.music.R
 import com.gungun.music.ui.theme.GungunRadii
@@ -71,7 +72,7 @@ fun SplashScreen(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_gungun_logo),
-                contentDescription = "Gungun logo",
+                contentDescription = stringResource(R.string.app_logo_desc),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(120.dp)
@@ -79,7 +80,7 @@ fun SplashScreen(
             )
             Spacer(modifier = Modifier.height(GungunSpacing.md))
             Text(
-                text = "Gungun",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displayLarge,
                 color = palette.primaryText
             )

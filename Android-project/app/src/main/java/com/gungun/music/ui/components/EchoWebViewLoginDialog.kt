@@ -36,10 +36,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.gungun.music.R
 import com.gungun.music.security.NetworkSecurityPolicy
 import com.gungun.music.ui.theme.GungunSpacing
 import com.gungun.music.ui.theme.GungunTheme
@@ -221,7 +223,7 @@ fun EchoWebViewLoginDialog(
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close sign in",
+                        contentDescription = stringResource(R.string.explore_close_sign_in),
                         tint = palette.primaryText
                     )
                 }
@@ -347,7 +349,7 @@ fun EchoWebViewLoginDialog(
                                 CircularProgressIndicator(color = palette.accent)
                                 Spacer(modifier = Modifier.height(GungunSpacing.md))
                                 Text(
-                                    text = "Returning to Gungun…",
+                                    text = stringResource(R.string.explore_returning_to_gungun),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.primaryText
                                 )

@@ -33,7 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.gungun.music.R
 import com.gungun.music.domain.model.PlaybackState
 import com.gungun.music.domain.model.Track
 import com.gungun.music.ui.OnlineUiState
@@ -84,7 +86,7 @@ fun SearchScreen(
             .statusBarsPadding()
     ) {
         Text(
-            text = "Search",
+            text = stringResource(R.string.search_title),
             style = MaterialTheme.typography.displayLarge,
             color = palette.primaryText,
             modifier = Modifier.padding(horizontal = GungunSpacing.md, vertical = GungunSpacing.sm)
@@ -96,7 +98,7 @@ fun SearchScreen(
                 query = it
                 onOnlineSearchQueryChange(it)
             },
-            placeholder = { Text("Device songs & online music", color = palette.secondaryText) },
+            placeholder = { Text(stringResource(R.string.search_placeholder), color = palette.secondaryText) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = palette.accent) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -104,7 +106,7 @@ fun SearchScreen(
                         query = ""
                         onOnlineSearchQueryChange("")
                     }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = palette.secondaryText)
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear), tint = palette.secondaryText)
                     }
                 }
             },
@@ -133,8 +135,8 @@ fun SearchScreen(
                 if (recentSearches.isNotEmpty()) {
                     item {
                         SectionHeader(
-                            title = "Recent Searches",
-                            actionLabel = "Clear",
+                            title = stringResource(R.string.search_recent_title),
+                            actionLabel = stringResource(R.string.action_clear),
                             onActionClick = onClearRecentSearches
                         )
                         LazyRow(
@@ -160,13 +162,13 @@ fun SearchScreen(
                     item {
                         EmptyState(
                             icon = Icons.Rounded.Search,
-                            title = "Downloads & Offline Music",
-                            message = "Songs you download or store on your device appear here for instant offline listening."
+                            title = stringResource(R.string.search_empty_offline_title),
+                            message = stringResource(R.string.search_empty_offline_message)
                         )
                     }
                 } else {
                     item {
-                        SectionHeader(title = "Downloads & Offline (${allTracks.size})")
+                        SectionHeader(title = stringResource(R.string.search_offline_header, allTracks.size))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -174,14 +176,14 @@ fun SearchScreen(
                             horizontalArrangement = Arrangement.spacedBy(GungunSpacing.sm)
                         ) {
                             GlassButton(
-                                text = "Play All",
+                                text = stringResource(R.string.action_play_all),
                                 icon = Icons.Rounded.PlayArrow,
                                 primary = true,
                                 onClick = { onPlayTracks(allTracks, 0, false) },
                                 modifier = Modifier.weight(1f)
                             )
                             GlassButton(
-                                text = "Shuffle",
+                                text = stringResource(R.string.action_shuffle),
                                 icon = Icons.Rounded.Shuffle,
                                 onClick = { onPlayTracks(allTracks, 0, true) },
                                 modifier = Modifier.weight(1f)
@@ -204,7 +206,7 @@ fun SearchScreen(
             } else {
                 // Local section
                 if (localResults.isNotEmpty()) {
-                    item { SectionHeader(title = "From Your Device (${localResults.size})") }
+                    item { SectionHeader(title = stringResource(R.string.search_device_header, localResults.size)) }
                     itemsIndexed(localResults, key = { _, t -> "sr_${t.id}" }) { index, track ->
                         SongListItem(
                             track = track,
@@ -224,18 +226,18 @@ fun SearchScreen(
 
                 // Online section
                 item {
-                    SectionHeader(title = "Online")
+                    SectionHeader(title = stringResource(R.string.search_online_header))
                 }
                 when {
                     onlineState.extensions.isEmpty() -> item {
                         Text(
-                            text = "No authorized online source configured. Local music search works offline; you can add a compatible extension in Explore.",
+                            text = stringResource(R.string.search_no_online_source),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.secondaryText,
                             modifier = Modifier.padding(horizontal = GungunSpacing.md, vertical = GungunSpacing.xs)
                         )
                     }
-                    onlineState.isSearching -> item { LoadingState("Searching…") }
+                    onlineState.isSearching -> item { LoadingState(stringResource(R.string.label_searching)) }
                     onlineState.searchError != null -> item {
                         GlassCard(
                             modifier = Modifier
@@ -251,7 +253,7 @@ fun SearchScreen(
                     }
                     onlineState.searchTracks.isEmpty() -> item {
                         Text(
-                            text = "No matching online tracks.",
+                            text = stringResource(R.string.search_no_online_results),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.secondaryText,
                             modifier = Modifier.padding(horizontal = GungunSpacing.md, vertical = GungunSpacing.xs)

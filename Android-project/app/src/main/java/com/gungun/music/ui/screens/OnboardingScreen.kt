@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -75,7 +76,7 @@ fun OnboardingScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_gungun_logo),
-                    contentDescription = "Gungun logo",
+                    contentDescription = stringResource(R.string.app_logo_desc),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(72.dp)
@@ -83,13 +84,13 @@ fun OnboardingScreen(
                 )
 
                 Text(
-                    text = "Welcome to Gungun",
+                    text = stringResource(R.string.onboarding_welcome),
                     style = MaterialTheme.typography.headlineLarge,
                     color = palette.primaryText,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Your Music. Your Mood. Your Rules.",
+                    text = stringResource(R.string.app_tagline),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.secondaryText,
                     textAlign = TextAlign.Center
@@ -100,8 +101,8 @@ fun OnboardingScreen(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Your name", color = palette.secondaryText) },
-                    placeholder = { Text("Enter your name", color = palette.secondaryText) },
+                    label = { Text(stringResource(R.string.onboarding_name_label), color = palette.secondaryText) },
+                    placeholder = { Text(stringResource(R.string.onboarding_name_placeholder), color = palette.secondaryText) },
                     singleLine = true,
                     shape = RoundedCornerShape(GungunRadii.md),
                     keyboardOptions = KeyboardOptions(
@@ -125,7 +126,7 @@ fun OnboardingScreen(
                 Spacer(modifier = Modifier.height(GungunSpacing.xs))
 
                 GlassButton(
-                    text = "Continue",
+                    text = stringResource(R.string.action_continue),
                     primary = true,
                     onClick = { onContinue(name.trim()) },
                     modifier = Modifier.fillMaxWidth()
