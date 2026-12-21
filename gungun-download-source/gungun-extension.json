@@ -1,0 +1,7 @@
+{
+  "id": "gungun.downloader",
+  "name": "Gungun Download Source",
+  "version": "1.0.0",
+  "entryClass": "com.gungun.download.GungunDownloadClient",
+  "description": "Lightweight pure-HTTP audio downloader for Gungun (replaces FFmpeg-based echodown)."
+}
