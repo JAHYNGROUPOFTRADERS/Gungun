@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.gungun.music.domain.model.AppSettings
 import com.gungun.music.ui.components.GlassButton
@@ -44,6 +46,9 @@ import com.gungun.music.ui.theme.GungunRadii
 import com.gungun.music.ui.theme.GungunSpacing
 import com.gungun.music.ui.theme.GungunTheme
 import com.gungun.music.ui.theme.GungunThemeMode
+
+private const val GUNGUN_SOURCES_RELEASES_URL =
+    "https://github.com/JAHYNGROUPOFTRADERS/Gungun-Sources/releases"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,6 +69,7 @@ fun SettingsScreen(
     contentPadding: PaddingValues = PaddingValues(bottom = 160.dp)
 ) {
     val palette = GungunTheme.palette
+    val uriHandler = LocalUriHandler.current
 
     LazyColumn(
         modifier = Modifier
@@ -284,6 +290,29 @@ fun SettingsScreen(
                     GlassButton(
                         text = "Open Source Licenses",
                         onClick = onOpenLicenses,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // Sources Guide
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
+                    Text("Sources Guide", style = MaterialTheme.typography.titleMedium, color = palette.accent)
+                    Text(
+                        text = "Download Gungun extension sources (.eapk) from the Gungun-Sources GitHub releases page, then install them in the Explore tab.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.secondaryText
+                    )
+                    GlassButton(
+                        text = "Guide",
+                        icon = Icons.AutoMirrored.Rounded.MenuBook,
+                        primary = true,
+                        onClick = {
+                            runCatching { uriHandler.openUri(GUNGUN_SOURCES_RELEASES_URL) }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
