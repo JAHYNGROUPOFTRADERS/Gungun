@@ -61,6 +61,7 @@ import com.gungun.music.ui.screens.AccountScreen
 import com.gungun.music.ui.screens.ExploreScreen
 import com.gungun.music.ui.screens.NowPlayingScreen
 import com.gungun.music.ui.screens.OnboardingScreen
+import com.gungun.music.ui.screens.OpenSourceLicensesScreen
 import com.gungun.music.ui.screens.PlaylistsScreen
 import com.gungun.music.ui.screens.QueueScreen
 import com.gungun.music.ui.screens.SearchScreen
@@ -203,6 +204,7 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
                             recentlyPlayed = recentlyPlayed,
                             mostPlayed = mostPlayed,
                             favoriteIds = favoriteIds,
+                            downloadAvailable = onlineState.downloadAvailable,
                             onRetryTrending = { viewModel.loadOnlineDiscovery() },
                             onSearchQueryChange = viewModel::onOnlineSearchQueryChange,
                             onPlayTracks = { list, idx, shuf -> viewModel.playTracks(list, idx, shuf) },
@@ -211,6 +213,9 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
                             onTrackMoreClick = { trackMenuTarget = it },
                             onToggleFavorite = viewModel::toggleFavorite,
                             onInstallExtension = viewModel::installExtension,
+                            onAddSourceFromUrl = viewModel::addSourceFromUrl,
+                            onConfirmPendingInstall = viewModel::confirmPendingInstall,
+                            onCancelPendingInstall = viewModel::cancelPendingInstall,
                             onSelectSource = viewModel::selectSource,
                             onGetLoginRequest = viewModel::getWebViewLoginRequest,
                             onCompleteLogin = viewModel::completeSourceLogin,
@@ -228,6 +233,7 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
                             recentSearches = settings.recentSearches,
                             favoriteIds = favoriteIds,
                             playback = playback,
+                            downloadAvailable = onlineState.downloadAvailable,
                             onOnlineSearchQueryChange = viewModel::onOnlineSearchQueryChange,
                             onPlayTracks = { list, idx, shuf -> viewModel.playTracks(list, idx, shuf) },
                             onToggleFavorite = viewModel::toggleFavorite,
@@ -253,7 +259,13 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
                             onScanLibrary = { if (hasAudioPermission) viewModel.scanLocalMusic() else requestPermissions() },
                             onClearHistory = viewModel::clearListeningHistory,
                             onOpenSmartShuffle = { navController.navigate("smart_shuffle") },
+                            onOpenLicenses = { navController.navigate("open_source_licenses") },
                             contentPadding = PaddingValues(bottom = contentBottomPadding)
+                        )
+                    }
+                    composable("open_source_licenses") {
+                        OpenSourceLicensesScreen(
+                            onBack = { navController.popBackStack() }
                         )
                     }
                     composable(GungunTab.ACCOUNT.route) {
@@ -353,6 +365,7 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
                             showNowPlaying = false
                             navController.navigate("smart_shuffle")
                         },
+                        downloadAvailable = onlineState.downloadAvailable,
                         onDownloadCurrent = {
                             playback.currentTrack?.let(viewModel::downloadTrack)
                         },
@@ -380,7 +393,7 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
                     Text(track.title, style = MaterialTheme.typography.titleMedium, color = palette.primaryText)
                     Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = palette.secondaryText)
                     Spacer(modifier = Modifier.height(GungunSpacing.xs))
-                    if (track.isOnline) {
+                    if (track.isOnline && onlineState.downloadAvailable) {
                         SheetActionRow(Icons.Rounded.Download, "Download") {
                             viewModel.downloadTrack(track)
                             trackMenuTarget = null

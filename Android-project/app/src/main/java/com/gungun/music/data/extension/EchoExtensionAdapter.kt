@@ -1,7 +1,8 @@
 package com.gungun.music.data.extension
 
 import android.content.Context
-import android.content.SharedPreferences
+import android.webkit.CookieManager
+import com.gungun.music.data.security.SecureCredentialStore
 import com.gungun.music.domain.model.ResolvedStream
 import com.gungun.music.domain.model.SourceCollection
 import com.gungun.music.domain.model.SourceShelf
@@ -48,7 +49,7 @@ class EchoExtensionAdapter(
 
     private val initMutex = Mutex()
     private var initialized = false
-    private var prefs: SharedPreferences? = null
+    private var credentialStore: SecureCredentialStore? = null
 
     val supportsWebViewLogin: Boolean
         get() = client is LoginClient.WebView
@@ -60,9 +61,9 @@ class EchoExtensionAdapter(
     private val echoAlbumCache = ConcurrentHashMap<String, Album>()
 
     override fun onAttach(context: Context) {
-        val sp = context.getSharedPreferences("echo_ext_$id", Context.MODE_PRIVATE)
-        prefs = sp
-        runCatching { client.setSettings(SharedPreferencesEchoSettings(sp)) }
+        val store = SecureCredentialStore.forExtension(context.applicationContext, id)
+        credentialStore = store
+        runCatching { client.setSettings(SecureEchoSettings(store)) }
         (client as? LoginClient)?.let { loginClient ->
             restoreSavedUser()?.let { saved ->
                 runCatching { loginClient.setLoginUser(saved) }
@@ -86,6 +87,14 @@ class EchoExtensionAdapter(
         val loginClient = client as? LoginClient ?: return
         loginClient.setLoginUser(user)
         saveUser(user)
+        if (user == null) {
+            // Wipe WebView session cookies on logout so credentials cannot linger.
+            runCatching {
+                val cm = CookieManager.getInstance()
+                cm.removeAllCookies(null)
+                cm.flush()
+            }
+        }
     }
 
     suspend fun getCurrentUser(): User? {
@@ -95,9 +104,9 @@ class EchoExtensionAdapter(
     }
 
     private fun saveUser(user: User?) {
-        val sp = prefs ?: return
+        val store = credentialStore ?: return
         if (user == null) {
-            sp.edit().remove(KEY_SAVED_USER).apply()
+            store.remove(KEY_SAVED_USER)
             return
         }
         val json = JSONObject().apply {
@@ -110,11 +119,11 @@ class EchoExtensionAdapter(
                 put("extras", extrasObj)
             }
         }
-        sp.edit().putString(KEY_SAVED_USER, json.toString()).apply()
+        store.putString(KEY_SAVED_USER, json.toString())
     }
 
     private fun restoreSavedUser(): User? {
-        val raw = prefs?.getString(KEY_SAVED_USER, null) ?: return null
+        val raw = credentialStore?.getString(KEY_SAVED_USER) ?: return null
         return runCatching {
             val json = JSONObject(raw)
             val extras = HashMap<String, String>()
@@ -441,29 +450,27 @@ class EchoExtensionAdapter(
         )
     }
 
-    internal class SharedPreferencesEchoSettings(
-        private val prefs: SharedPreferences
+    internal class SecureEchoSettings(
+        private val store: SecureCredentialStore
     ) : Settings {
-        override fun getString(key: String): String? = prefs.getString(key, null)
+        override fun getString(key: String): String? = store.getString(key)
         override fun putString(key: String, value: String?) {
-            prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+            store.putString(key, value)
         }
 
-        override fun getStringSet(key: String): Set<String>? = prefs.getStringSet(key, null)
+        override fun getStringSet(key: String): Set<String>? = store.getStringSet(key)
         override fun putStringSet(key: String, value: Set<String>?) {
-            prefs.edit().apply { if (value == null) remove(key) else putStringSet(key, value) }.apply()
+            store.putStringSet(key, value)
         }
 
-        override fun getInt(key: String): Int? =
-            if (prefs.contains(key)) prefs.getInt(key, 0) else null
+        override fun getInt(key: String): Int? = store.getInt(key)
         override fun putInt(key: String, value: Int?) {
-            prefs.edit().apply { if (value == null) remove(key) else putInt(key, value) }.apply()
+            store.putInt(key, value)
         }
 
-        override fun getBoolean(key: String): Boolean? =
-            if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+        override fun getBoolean(key: String): Boolean? = store.getBoolean(key)
         override fun putBoolean(key: String, value: Boolean?) {
-            prefs.edit().apply { if (value == null) remove(key) else putBoolean(key, value) }.apply()
+            store.putBoolean(key, value)
         }
     }
 }

@@ -82,6 +82,7 @@ fun NowPlayingScreen(
     onToggleFavorite: () -> Unit,
     onOpenQueue: () -> Unit,
     onOpenSmartShuffle: () -> Unit,
+    downloadAvailable: Boolean,
     onDownloadCurrent: () -> Unit,
     onSetSleepTimer: (Int?) -> Unit,
     onSetPlaybackSpeed: (Float) -> Unit
@@ -329,7 +330,7 @@ fun NowPlayingScreen(
                     horizontalArrangement = Arrangement.SpaceAround,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (track?.isOnline == true) {
+                    if (track?.isOnline == true && downloadAvailable) {
                         ActionChip(
                             icon = Icons.Rounded.Download,
                             label = "Save",

@@ -54,6 +54,7 @@ fun SearchScreen(
     recentSearches: List<String>,
     favoriteIds: Set<String>,
     playback: PlaybackState,
+    downloadAvailable: Boolean,
     onOnlineSearchQueryChange: (String) -> Unit,
     onPlayTracks: (List<Track>, Int, Boolean) -> Unit,
     onToggleFavorite: (String) -> Unit,
@@ -270,7 +271,7 @@ fun SearchScreen(
                                 },
                                 onFavoriteClick = { onToggleFavorite(track.id) },
                                 onAddToQueueClick = { onAddToQueue(track) },
-                                onDownloadClick = { onDownloadTrack(track) },
+                                onDownloadClick = if (downloadAvailable) ({ onDownloadTrack(track) }) else null,
                                 onMoreClick = { onTrackMoreClick(track) }
                             )
                         }

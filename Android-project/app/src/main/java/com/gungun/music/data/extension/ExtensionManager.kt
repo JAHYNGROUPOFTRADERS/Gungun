@@ -8,6 +8,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import com.gungun.music.data.local.db.ExtensionDao
 import com.gungun.music.data.local.db.ExtensionEntity
+import com.gungun.music.data.security.SecureCredentialStore
 import com.gungun.music.domain.model.OnlineErrorKind
 import com.gungun.music.domain.model.OnlineResult
 import com.gungun.music.domain.model.ResolvedStream
@@ -39,6 +40,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
 
@@ -52,6 +55,22 @@ data class InstalledExtension(
     val installedAtMs: Long,
     val supportsSignIn: Boolean = false,
     val signedInUserName: String? = null
+)
+
+/**
+ * Validated package staged in app-private storage awaiting explicit user consent
+ * before any code inside the package is loaded or executed.
+ */
+data class PendingExtensionInstall(
+    val id: String,
+    val name: String,
+    val version: String,
+    val description: String?,
+    val entryClass: String,
+    val sha256Hex: String,
+    val sizeBytes: Long,
+    val tempFilePath: String,
+    val formatLabel: String
 )
 
 /**
@@ -75,6 +94,8 @@ class ExtensionManager(
     @Volatile
     private var downloadClient: DownloadClient? = null
     @Volatile
+    private var downloadExtId: String? = null
+    @Volatile
     private var downloadInitReady = CompletableDeferred<Boolean>()
     private val _downloadReady = MutableStateFlow(false)
     val downloadReady: StateFlow<Boolean> = _downloadReady.asStateFlow()
@@ -93,7 +114,8 @@ class ExtensionManager(
 
     private suspend fun restoreInstalled() {
         try {
-            seedBundledExtensions()
+            // Note: Bundled scraping extensions are intentionally NOT auto-seeded.
+            // Only packages explicitly inspected and consented to by the user are loaded.
             val entities = runCatching { dao.getAll() }.getOrDefault(emptyList())
             val active = mutableListOf<InstalledExtension>()
             for (entity in entities) {
@@ -118,102 +140,161 @@ class ExtensionManager(
         }
     }
 
-    /** Ensures all bundled `.eapk`/`.apk` files from `assets/extensions/` are present on disk & in DB. */
-    private suspend fun seedBundledExtensions() {
-        val assetFiles = runCatching { context.assets.list(BUNDLED_ASSETS_DIR)?.toList().orEmpty() }
-            .getOrDefault(emptyList())
-            .filter { it.endsWith(".eapk") || it.endsWith(".apk") || it.endsWith(".zip") || it.endsWith(".jar") }
-        val existingIds = runCatching { dao.getAll() }.getOrDefault(emptyList())
-            .filter { File(extDir, it.fileName).isFile }
-            .map { it.id }
-            .toMutableSet()
-        for (assetName in assetFiles) {
-            val tempFile = File(extDir, "bundled_${System.currentTimeMillis()}_$assetName")
-            try {
-                context.assets.open("$BUNDLED_ASSETS_DIR/$assetName").use { input ->
-                    tempFile.outputStream().use { output -> input.copyTo(output) }
+    /**
+     * Stages a user-picked extension file, validates its ZIP structure and manifest,
+     * and computes its SHA-256 fingerprint WITHOUT loading or executing any code.
+     */
+    suspend fun inspectPackage(uri: Uri): Result<PendingExtensionInstall> = withContext(Dispatchers.IO) {
+        runCatching {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: error("Cannot open the selected file.")
+            input.use { stageAndInspect(it) }
+        }
+    }
+
+    /** Downloads a source package from a GitHub release link and stages it for consent. */
+    suspend fun downloadSourcePackage(url: String): Result<PendingExtensionInstall> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                if (!url.startsWith("https://github.com/")) error("Unsupported source link.")
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Gungun")
+                    .build()
+                httpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) error("Download failed (HTTP ${response.code}).")
+                    val body = response.body ?: error("Download failed: empty response.")
+                    body.byteStream().use { stageAndInspect(it) }
                 }
-                if (tempFile.length() == 0L) continue
-                val manifest = parseManifest(tempFile)
-                if (!existingIds.contains(manifest.id)) {
-                    val fileName = "${manifest.id}.pkg"
-                    val target = File(extDir, fileName)
-                    if (target.exists()) target.setWritable(true)
-                    tempFile.copyTo(target, overwrite = true)
-                    target.setReadOnly()
-                    val entity = ExtensionEntity(
-                        id = manifest.id,
-                        name = manifest.name,
-                        version = manifest.version,
-                        entryClass = manifest.entryClass,
-                        fileName = fileName,
-                        description = manifest.description,
-                        enabled = true,
-                        installedAtMs = System.currentTimeMillis()
-                    )
-                    dao.upsert(entity)
-                    existingIds.add(manifest.id)
+            }
+        }
+
+    private fun stageAndInspect(input: InputStream): PendingExtensionInstall {
+        val tempFile = File(extDir, "staged_${System.currentTimeMillis()}.pkg")
+        try {
+            var totalRead = 0L
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(8192)
+            tempFile.outputStream().use { target ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    totalRead += read
+                    if (totalRead > MAX_PACKAGE_BYTES) {
+                        error("Extension package exceeds the maximum allowed size (${MAX_PACKAGE_BYTES / (1024 * 1024)} MB).")
+                    }
+                    digest.update(buffer, 0, read)
+                    target.write(buffer, 0, read)
                 }
-            } catch (t: Throwable) {
-                // Do not permanently mark as seeded on failure so it retries next launch.
-                android.util.Log.e("ExtensionManager", "Failed to seed bundled extension $assetName", t)
-            } finally {
-                if (tempFile.exists()) {
-                    tempFile.setWritable(true)
-                    tempFile.delete()
-                }
+            }
+            if (totalRead == 0L) error("The selected file is empty.")
+
+            validateArchiveIntegrity(tempFile)
+            val manifest = parseManifest(tempFile)
+            val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
+            return PendingExtensionInstall(
+                id = manifest.id,
+                name = DISPLAY_NAME,
+                version = manifest.version,
+                description = manifest.description,
+                entryClass = manifest.entryClass,
+                sha256Hex = sha256,
+                sizeBytes = totalRead,
+                tempFilePath = tempFile.absolutePath,
+                formatLabel = manifest.formatLabel
+            )
+        } catch (t: Throwable) {
+            if (tempFile.exists()) {
+                tempFile.setWritable(true)
+                tempFile.delete()
+            }
+            throw t
+        }
+    }
+
+    /** Deletes a staged package when the user cancels the consent dialog. */
+    fun discardStagedPackage(pending: PendingExtensionInstall) {
+        runCatching {
+            val f = File(pending.tempFilePath)
+            if (f.exists()) {
+                f.setWritable(true)
+                f.delete()
             }
         }
     }
 
-    /** Installs (or replaces) an extension from a user-picked file URI. */
-    suspend fun install(uri: Uri): Result<InstalledExtension> = withContext(Dispatchers.IO) {
-        runCatching {
-            val tempFile = File(extDir, "incoming_${System.currentTimeMillis()}.pkg")
-            try {
-                val input = context.contentResolver.openInputStream(uri)
-                    ?: error("Cannot open the selected file.")
-                input.use { source ->
-                    tempFile.outputStream().use { target -> source.copyTo(target) }
-                }
-                if (tempFile.length() == 0L) error("The selected file is empty.")
-
-                val manifest = parseManifest(tempFile)
-                val id = manifest.id
-
-                if (loaded.containsKey(id)) unload(id)
-                runCatching { dao.delete(id) }
-
-                val fileName = "$id.pkg"
-                val target = File(extDir, fileName)
-                if (target.exists()) target.setWritable(true)
-                tempFile.copyTo(target, overwrite = true)
-                target.setReadOnly()
-                val entity = ExtensionEntity(
-                    id = id,
-                    name = manifest.name,
-                    version = manifest.version,
-                    entryClass = manifest.entryClass,
-                    fileName = fileName,
-                    description = manifest.description,
-                    enabled = true,
-                    installedAtMs = System.currentTimeMillis()
-                )
+    /** Installs a previously inspected package after explicit user consent. */
+    suspend fun installConfirmed(pending: PendingExtensionInstall): Result<InstalledExtension> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val tempFile = File(pending.tempFilePath)
+                if (!tempFile.isFile) error("Staged extension file is no longer available.")
                 try {
-                    ensureLoaded(entity, fresh = true)
-                    dao.upsert(entity)
-                    publish()
-                    entity.toInstalled()
-                } catch (t: Throwable) {
-                    unload(id)
-                    target.delete()
+                    val id = pending.id
+                    if (loaded.containsKey(id)) unload(id)
                     runCatching { dao.delete(id) }
-                    publish()
-                    throw t
+
+                    val fileName = "$id.pkg"
+                    val target = File(extDir, fileName)
+                    if (target.exists()) target.setWritable(true)
+                    tempFile.copyTo(target, overwrite = true)
+                    target.setReadOnly()
+
+                    val entity = ExtensionEntity(
+                        id = id,
+                        name = pending.name,
+                        version = pending.version,
+                        entryClass = pending.entryClass,
+                        fileName = fileName,
+                        description = pending.description,
+                        enabled = true,
+                        installedAtMs = System.currentTimeMillis()
+                    )
+                    try {
+                        ensureLoaded(entity, fresh = true)
+                        dao.upsert(entity)
+                        publish()
+                        entity.toInstalled()
+                    } catch (t: Throwable) {
+                        unload(id)
+                        target.setWritable(true)
+                        target.delete()
+                        runCatching { dao.delete(id) }
+                        publish()
+                        throw t
+                    }
+                } finally {
+                    if (tempFile.exists()) {
+                        tempFile.setWritable(true)
+                        tempFile.delete()
+                    }
                 }
-            } finally {
-                if (tempFile.exists()) tempFile.delete()
             }
+        }
+
+    /** Installs (or replaces) an extension from a user-picked file URI (convenience wrapper). */
+    suspend fun install(uri: Uri): Result<InstalledExtension> =
+        inspectPackage(uri).fold(
+            onSuccess = { installConfirmed(it) },
+            onFailure = { Result.failure(it) }
+        )
+
+    private fun validateArchiveIntegrity(file: File) {
+        ZipFile(file).use { zip ->
+            var count = 0
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                count++
+                if (count > MAX_ARCHIVE_ENTRIES) {
+                    error("Extension archive contains too many entries ($count).")
+                }
+                val name = entry.name
+                if (name.contains("..") || name.startsWith("/")) {
+                    error("Extension archive contains an unsafe path: $name")
+                }
+            }
+            if (count == 0) error("Extension archive is empty.")
         }
     }
 
@@ -292,94 +373,64 @@ class ExtensionManager(
     }
 
     /**
-     * Downloads an online track to `Music/Gungun/` using EchoDown when available,
-     * falling back to a direct HTTP stream download so downloads always work.
+     * Downloads an online track to `Music/Gungun/` through the DownloadClient source only.
+     * When no download source is installed, downloads are refused.
      */
     suspend fun downloadTrack(track: Track): OnlineResult<String> = withContext(Dispatchers.IO) {
+        val dc = downloadClient
+            ?: return@withContext OnlineResult.Error(
+                message = "Add the download source first to download songs.",
+                kind = OnlineErrorKind.UNAVAILABLE
+            )
+        val extId = track.extensionId
+            ?: return@withContext OnlineResult.Error(
+                message = "This track has no music source.",
+                kind = OnlineErrorKind.UNAVAILABLE
+            )
+        val adapter = loaded[extId] as? EchoExtensionAdapter
+            ?: return@withContext OnlineResult.Error(
+                message = "The music source for this track is not available.",
+                kind = OnlineErrorKind.UNAVAILABLE
+            )
+
         val safeBase = "${track.artist} - ${track.title}"
             .replace(Regex("[^A-Za-z0-9._()\\- ]"), "_")
             .trim()
             .take(80)
             .ifBlank { "gungun_track" }
 
-        // 1. Try EchoDown (DownloadClient) first when loaded and initialized.
-        val extId = track.extensionId
-        val adapter = if (extId != null) loaded[extId] as? EchoExtensionAdapter else null
-        val dc = downloadClient
-        if (dc != null && adapter != null) {
-            runCatching { downloadInitReady.await() }
-            val originalId = track.externalId ?: track.id.removePrefix(idPrefix(extId ?: ""))
-            val originalTrack = track.copy(id = originalId, extensionId = null)
-            val echoResult = runCatching {
-                val (echoTrack, server) = adapter.resolveEchoTrackAndServer(originalTrack)
-                    ?: error("No downloadable server media.")
-                val progress = MutableStateFlow(Progress())
-                val ctx = DownloadContext(
-                    extensionId = extId!!,
-                    track = echoTrack,
-                    context = null
-                )
-                runCatching { dc.selectServer(ctx) }
-                val sources = dc.selectSources(ctx, server)
-                if (sources.isEmpty()) error("EchoDown returned no sources.")
-                val files = sources.map { source -> dc.download(progress, ctx, source) }
-                val merged = if (files.size > 1) dc.merge(progress, ctx, files) else files.first()
-                val tagged = runCatching { dc.tag(progress, ctx, merged) }.getOrDefault(merged)
-                val ext = tagged.extension.ifBlank { "m4a" }
-                saveFileToMusicDir(tagged, "$safeBase.$ext", guessAudioMime(ext))
-                tagged.name
-            }
-            if (echoResult.isSuccess) {
-                return@withContext OnlineResult.Success("Downloaded \"${track.title}\" to Music/Gungun.")
-            } else {
-                android.util.Log.w("ExtensionManager", "EchoDown failed; falling back to direct HTTP", echoResult.exceptionOrNull())
-            }
-        }
+        runCatching { downloadInitReady.await() }
 
-        // 2. Direct HTTP download fallback via resolved stream URL + headers.
-        when (val urlRes = resolveStream(track)) {
-            is OnlineResult.Error -> urlRes
-            is OnlineResult.Success -> {
-                val stream = urlRes.data
-                val url = stream.url
-                runCatching {
-                    val reqBuilder = Request.Builder().url(url)
-                    stream.headers.forEach { (k, v) -> reqBuilder.header(k, v) }
-                    val req = reqBuilder.build()
-                    httpClient.newCall(req).execute().use { resp ->
-                        if (!resp.isSuccessful) error("Download HTTP ${resp.code}")
-                        val contentType = resp.header("Content-Type").orEmpty().lowercase()
-                        val ext = when {
-                            contentType.contains("mpeg") || url.contains(".mp3") -> "mp3"
-                            contentType.contains("ogg") || url.contains(".ogg") -> "ogg"
-                            contentType.contains("webm") || url.contains(".webm") -> "webm"
-                            contentType.contains("flac") || url.contains(".flac") -> "flac"
-                            else -> "m4a"
-                        }
-                        val temp = File(extDir, "dl_${System.currentTimeMillis()}.$ext")
-                        try {
-                            resp.body.byteStream().use { input ->
-                                temp.outputStream().use { out -> input.copyTo(out) }
-                            }
-                            if (temp.length() == 0L) error("Downloaded file was empty.")
-                            saveFileToMusicDir(temp, "$safeBase.$ext", guessAudioMime(ext))
-                        } finally {
-                            temp.delete()
-                        }
-                    }
-                    "Downloaded \"${track.title}\" to Music/Gungun."
-                }.fold(
-                    onSuccess = { OnlineResult.Success(it) },
-                    onFailure = {
-                        OnlineResult.Error(
-                            message = it.message ?: "Failed to download \"${track.title}\".",
-                            kind = OnlineErrorKind.UNAVAILABLE,
-                            cause = it
-                        )
-                    }
+        return@withContext runCatching {
+            val originalId = track.externalId ?: track.id.removePrefix(idPrefix(extId))
+            val originalTrack = track.copy(id = originalId, extensionId = null)
+            val (echoTrack, server) = adapter.resolveEchoTrackAndServer(originalTrack)
+                ?: error("No downloadable media for this song.")
+            val progress = MutableStateFlow(Progress())
+            val ctx = DownloadContext(
+                extensionId = extId,
+                track = echoTrack,
+                context = null
+            )
+            runCatching { dc.selectServer(ctx) }
+            val sources = dc.selectSources(ctx, server)
+            if (sources.isEmpty()) error("No download source available for this song.")
+            val files = sources.map { source -> dc.download(progress, ctx, source) }
+            val merged = if (files.size > 1) dc.merge(progress, ctx, files) else files.first()
+            val tagged = runCatching { dc.tag(progress, ctx, merged) }.getOrDefault(merged)
+            val ext = tagged.extension.ifBlank { "m4a" }
+            saveFileToMusicDir(tagged, "$safeBase.$ext", guessAudioMime(ext))
+            "Downloaded \"${track.title}\" to Music/Gungun."
+        }.fold(
+            onSuccess = { OnlineResult.Success(it) },
+            onFailure = {
+                OnlineResult.Error(
+                    message = it.message ?: "Failed to download \"${track.title}\".",
+                    kind = OnlineErrorKind.UNAVAILABLE,
+                    cause = it
                 )
             }
-        }
+        )
     }
 
     private fun guessAudioMime(ext: String): String = when (ext.lowercase()) {
@@ -573,18 +624,20 @@ class ExtensionManager(
             }
             DownloadClient::class.java.isAssignableFrom(clazz) && !HomeFeedClient::class.java.isAssignableFrom(clazz) -> {
                 val dc = clazz.getDeclaredConstructor().newInstance() as DownloadClient
-                val sp = context.getSharedPreferences("echo_ext_${entity.id}", Context.MODE_PRIVATE)
-                runCatching { dc.setSettings(EchoExtensionAdapter.SharedPreferencesEchoSettings(sp)) }
+                val secureStore = SecureCredentialStore.forExtension(context.applicationContext, entity.id)
+                runCatching { dc.setSettings(EchoExtensionAdapter.SecureEchoSettings(secureStore)) }
                 val ready = CompletableDeferred<Boolean>()
                 downloadInitReady = ready
                 downloadClient = dc
+                downloadExtId = entity.id
+                _downloadReady.value = true
                 scope.launch {
                     runCatching { dc.onInitialize() }
+                        .onFailure { android.util.Log.e("ExtensionManager", "Download source init failed", it) }
                     runCatching { dc.onExtensionSelected() }
                     ready.complete(true)
-                    _downloadReady.value = true
                 }
-                android.util.Log.i("ExtensionManager", "Loaded download helper: ${entity.id}")
+                android.util.Log.i("ExtensionManager", "Loaded download source: ${entity.id}")
             }
             ExtensionClient::class.java.isAssignableFrom(clazz) -> {
                 val echoClient = clazz.getDeclaredConstructor().newInstance() as ExtensionClient
@@ -604,6 +657,12 @@ class ExtensionManager(
 
     private fun unload(id: String) {
         loaded.remove(id)?.let { runCatching { it.onDetach() } }
+        if (downloadExtId == id) {
+            downloadClient = null
+            downloadExtId = null
+            downloadInitReady = CompletableDeferred()
+            _downloadReady.value = false
+        }
     }
 
     private suspend fun publish() {
@@ -627,7 +686,8 @@ class ExtensionManager(
         val name: String,
         val version: String,
         val entryClass: String,
-        val description: String?
+        val description: String?,
+        val formatLabel: String
     )
 
     private fun parseManifest(file: File): Manifest {
@@ -650,7 +710,14 @@ class ExtensionManager(
             }
             if (name.isBlank()) error("Manifest name is required.")
             if (entryClass.isBlank()) error("Manifest entryClass is required.")
-            return Manifest(id = id, name = name, version = version, entryClass = entryClass, description = description)
+            return Manifest(
+                id = id,
+                name = name,
+                version = version,
+                entryClass = entryClass,
+                description = description,
+                formatLabel = "Gungun package"
+            )
         }
 
         // 2. Fallback to Echo .eapk/.apk AndroidManifest.xml metadata.
@@ -661,7 +728,8 @@ class ExtensionManager(
             name = echoMeta.name,
             version = echoMeta.version,
             entryClass = echoMeta.entryClass,
-            description = echoMeta.description
+            description = echoMeta.description,
+            formatLabel = "Echo-compatible package"
         )
     }
 
@@ -670,7 +738,7 @@ class ExtensionManager(
         signedInUserName: String? = null
     ) = InstalledExtension(
         id = id,
-        name = name,
+        name = DISPLAY_NAME,
         version = version,
         description = description,
         entryClass = entryClass,
@@ -682,8 +750,10 @@ class ExtensionManager(
 
     companion object {
         const val MANIFEST_NAME = "gungun-extension.json"
+        const val DISPLAY_NAME = "Gungun"
         const val DEFAULT_SOURCE_ID = "saavn_music"
         const val YOUTUBE_SOURCE_ID = "youtube_music"
-        private const val BUNDLED_ASSETS_DIR = "extensions"
+        private const val MAX_PACKAGE_BYTES = 50L * 1024L * 1024L
+        private const val MAX_ARCHIVE_ENTRIES = 5_000
     }
 }

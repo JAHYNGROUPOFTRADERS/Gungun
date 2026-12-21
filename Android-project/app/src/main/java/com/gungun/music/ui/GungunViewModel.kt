@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.gungun.music.GungunApplication
 import com.gungun.music.data.extension.ExtensionManager
 import com.gungun.music.data.extension.InstalledExtension
+import com.gungun.music.data.extension.PendingExtensionInstall
 import com.gungun.music.domain.model.SourceCollection
 import com.gungun.music.domain.model.SourceShelf
 import dev.brahmkshatriya.echo.common.helpers.WebViewRequest
@@ -50,6 +51,8 @@ data class OnlineUiState(
     val searchError: String? = null,
     val extensions: List<InstalledExtension> = emptyList(),
     val activeSourceId: String = ExtensionManager.DEFAULT_SOURCE_ID,
+    val pendingInstall: PendingExtensionInstall? = null,
+    val downloadAvailable: Boolean = false,
     val message: String? = null
 )
 
@@ -191,6 +194,11 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         viewModelScope.launch {
+            extensionManager.downloadReady.collect { ready ->
+                _onlineState.update { it.copy(downloadAvailable = ready) }
+            }
+        }
+        viewModelScope.launch {
             extensionManager.isInitialized.collect { ready ->
                 if (ready && extensionManager.extensions.value.isNotEmpty() &&
                     _onlineState.value.trendingTracks.isEmpty() && !_onlineState.value.isLoadingTrending
@@ -313,12 +321,43 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
 
     fun installExtension(uri: Uri) {
         viewModelScope.launch {
-            _onlineState.update { it.copy(message = "Installing extension…") }
-            extensionManager.install(uri)
-                .onSuccess { installed ->
+            _onlineState.update { it.copy(message = "Inspecting package…") }
+            extensionManager.inspectPackage(uri)
+                .onSuccess { pending ->
+                    _onlineState.update { it.copy(pendingInstall = pending, message = null) }
+                }
+                .onFailure { error ->
+                    _onlineState.update {
+                        it.copy(message = "Validation failed: ${error.message ?: "unknown error"}")
+                    }
+                }
+        }
+    }
+
+    fun addSourceFromUrl(url: String) {
+        viewModelScope.launch {
+            _onlineState.update { it.copy(message = "Downloading source…") }
+            extensionManager.downloadSourcePackage(url)
+                .onSuccess { pending ->
+                    _onlineState.update { it.copy(pendingInstall = pending, message = null) }
+                }
+                .onFailure { error ->
+                    _onlineState.update {
+                        it.copy(message = "Download failed: ${error.message ?: "unknown error"}")
+                    }
+                }
+        }
+    }
+
+    fun confirmPendingInstall() {
+        val pending = _onlineState.value.pendingInstall ?: return
+        _onlineState.update { it.copy(pendingInstall = null, message = "Adding source…") }
+        viewModelScope.launch {
+            extensionManager.installConfirmed(pending)
+                .onSuccess {
                     _onlineState.update {
                         it.copy(
-                            message = "Installed ${installed.name} ${installed.version}.",
+                            message = "Source added.",
                             searchTracks = emptyList(),
                             searchQuery = ""
                         )
@@ -333,12 +372,17 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun cancelPendingInstall() {
+        val pending = _onlineState.value.pendingInstall ?: return
+        extensionManager.discardStagedPackage(pending)
+        _onlineState.update { it.copy(pendingInstall = null) }
+    }
+
     fun removeExtension(id: String) {
         viewModelScope.launch {
-            val name = _onlineState.value.extensions.firstOrNull { it.id == id }?.name ?: id
             extensionManager.uninstall(id)
             _onlineState.update {
-                it.copy(message = "Removed $name.", searchTracks = emptyList(), searchQuery = "")
+                it.copy(message = "Source removed.", searchTracks = emptyList(), searchQuery = "")
             }
             loadOnlineDiscovery()
         }
@@ -519,6 +563,12 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun downloadTrack(track: Track) {
+        if (!_onlineState.value.downloadAvailable) {
+            _onlineState.update {
+                it.copy(message = "Add the download source first to download songs.")
+            }
+            return
+        }
         viewModelScope.launch {
             _onlineState.update { it.copy(message = "Downloading \"${track.title}\"…") }
             when (val res = extensionManager.downloadTrack(track)) {

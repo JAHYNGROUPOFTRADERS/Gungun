@@ -60,6 +60,7 @@ fun SettingsScreen(
     onScanLibrary: () -> Unit,
     onClearHistory: () -> Unit,
     onOpenSmartShuffle: () -> Unit,
+    onOpenLicenses: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(bottom = 160.dp)
 ) {
     val palette = GungunTheme.palette
@@ -278,6 +279,11 @@ fun SettingsScreen(
                         text = "Clear Listening History",
                         icon = Icons.Rounded.DeleteOutline,
                         onClick = onClearHistory,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    GlassButton(
+                        text = "Open Source Licenses",
+                        onClick = onOpenLicenses,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

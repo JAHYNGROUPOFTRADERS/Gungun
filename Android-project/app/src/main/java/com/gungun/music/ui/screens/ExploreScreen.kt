@@ -92,6 +92,13 @@ import com.gungun.music.ui.theme.GungunTheme
 import dev.brahmkshatriya.echo.common.helpers.WebViewRequest
 import dev.brahmkshatriya.echo.common.models.User
 
+private const val SOURCE_RELEASE_BASE =
+    "https://github.com/JAHYNGROUPOFTRADERS/Gungun-Sources/releases/latest/download"
+private const val DOWNLOAD_SOURCE_URL = "$SOURCE_RELEASE_BASE/download-source.eapk"
+private const val YOUTUBE_SOURCE_URL = "$SOURCE_RELEASE_BASE/youtube-source.eapk"
+private const val JIOSAAVN_SOURCE_URL = "$SOURCE_RELEASE_BASE/jiosaavn-source.eapk"
+private const val SOURCE_REPO_DISPLAY = "github.com/JAHYNGROUPOFTRADERS/Gungun-Sources"
+
 private enum class YtFilterChip(val label: String) {
     ALL("All"),
     PLAYLISTS("Your Library"),
@@ -107,6 +114,7 @@ fun ExploreScreen(
     recentlyPlayed: List<Track>,
     mostPlayed: List<Track>,
     favoriteIds: Set<String>,
+    downloadAvailable: Boolean,
     onRetryTrending: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onPlayTracks: (List<Track>, Int, Boolean) -> Unit,
@@ -115,6 +123,9 @@ fun ExploreScreen(
     onTrackMoreClick: (Track) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onInstallExtension: (Uri) -> Unit,
+    onAddSourceFromUrl: (String) -> Unit,
+    onConfirmPendingInstall: () -> Unit,
+    onCancelPendingInstall: () -> Unit,
     onSelectSource: (String) -> Unit,
     onGetLoginRequest: (String) -> WebViewRequest<List<User>>?,
     onCompleteLogin: (String, User) -> Unit,
@@ -132,6 +143,7 @@ fun ExploreScreen(
 
     var showMenu by remember { mutableStateOf(false) }
     var showManageDialog by remember { mutableStateOf(false) }
+    var showAddSourceDialog by remember { mutableStateOf(false) }
     var ytFilter by remember { mutableStateOf(YtFilterChip.ALL) }
     var loginRequest by remember { mutableStateOf<Pair<String, WebViewRequest<List<User>>>?>(null) }
     var loginError by remember { mutableStateOf<String?>(null) }
@@ -142,11 +154,10 @@ fun ExploreScreen(
         if (uri != null) onInstallExtension(uri)
     }
 
-    // WebView login dialog for sources implementing LoginClient.WebView (YouTube Music).
+    // WebView login dialog for sources that support sign-in.
     loginRequest?.let { (sourceId, req) ->
-        val label = onlineState.extensions.firstOrNull { it.id == sourceId }?.name ?: "Account"
         EchoWebViewLoginDialog(
-            title = "Sign in to $label",
+            title = "Sign in",
             request = req,
             onSuccess = { user ->
                 loginRequest = null
@@ -169,6 +180,38 @@ fun ExploreScreen(
             confirmButton = {
                 TextButton(onClick = { loginError = null }) {
                     Text("OK", color = palette.accent)
+                }
+            }
+        )
+    }
+
+    // Short consent before loading a source package.
+    onlineState.pendingInstall?.let {
+        AlertDialog(
+            onDismissRequest = onCancelPendingInstall,
+            containerColor = palette.surfaceHigh,
+            title = {
+                Text(
+                    text = "Add source",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.primaryText
+                )
+            },
+            text = {
+                Text(
+                    text = "Gungun will load this source to bring online music. Only add sources you trust.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.secondaryText
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmPendingInstall) {
+                    Text("Install", color = palette.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelPendingInstall) {
+                    Text("Cancel", color = palette.secondaryText)
                 }
             }
         )
@@ -263,7 +306,7 @@ fun ExploreScreen(
                                 onClick = { onPlayTracks(onlineState.collectionTracks, idx, false) },
                                 onFavoriteClick = { onToggleFavorite(track.id) },
                                 onAddToQueueClick = { onAddToQueue(track) },
-                                onDownloadClick = { onDownloadTrack(track) },
+                                onDownloadClick = if (downloadAvailable) ({ onDownloadTrack(track) }) else null,
                                 onMoreClick = { onTrackMoreClick(track) }
                             )
                         }
@@ -271,6 +314,82 @@ fun ExploreScreen(
                 }
             }
         }
+    }
+
+    // Add source dialog — GitHub download links for the three sources.
+    if (showAddSourceDialog) {
+        val sources = listOf(
+            Triple("Download source", "download-source.eapk", DOWNLOAD_SOURCE_URL),
+            Triple("YouTube source", "youtube-source.eapk", YOUTUBE_SOURCE_URL),
+            Triple("JioSaavn source", "jiosaavn-source.eapk", JIOSAAVN_SOURCE_URL)
+        )
+        AlertDialog(
+            onDismissRequest = { showAddSourceDialog = false },
+            containerColor = palette.surfaceHigh,
+            title = {
+                Text(
+                    text = "Add source",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.primaryText
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
+                    Text(
+                        text = "Tap a source to download it from GitHub and add it to Gungun.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.secondaryText
+                    )
+                    sources.forEach { (label, file, url) ->
+                        GlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(GungunSpacing.sm),
+                            onClick = {
+                                showAddSourceDialog = false
+                                onAddSourceFromUrl(url)
+                            }
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.primaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "$SOURCE_REPO_DISPLAY/$file",
+                                        style = GungunMonoStyle,
+                                        color = palette.secondaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = "Download $label",
+                                    tint = palette.accent
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showAddSourceDialog = false
+                    installLauncher.launch(arrayOf("*/*"))
+                }) {
+                    Text("Pick file", color = palette.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddSourceDialog = false }) {
+                    Text("Close", color = palette.secondaryText)
+                }
+            }
+        )
     }
 
     // Manage sources dialog — radio selection only (no Delete button).
@@ -288,7 +407,7 @@ fun ExploreScreen(
             text = {
                 if (onlineState.extensions.isEmpty()) {
                     Text(
-                        text = "No sources available yet. Tap Add to pick a package file.",
+                        text = "No sources added yet. Tap Add to choose a source.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.secondaryText
                     )
@@ -322,33 +441,21 @@ fun ExploreScreen(
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = ext.name,
+                                            text = "Gungun",
                                             style = MaterialTheme.typography.titleMedium,
                                             color = if (selected) palette.accent else palette.primaryText,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        ext.description?.let { desc ->
+                                        if (!ext.signedInUserName.isNullOrBlank()) {
                                             Text(
-                                                text = desc,
+                                                text = ext.signedInUserName,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = palette.secondaryText,
-                                                maxLines = 2,
+                                                maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        val statusText = buildString {
-                                            append(ext.version)
-                                            if (ext.signedInUserName != null) {
-                                                append(" · ")
-                                                append(ext.signedInUserName)
-                                            }
-                                        }
-                                        Text(
-                                            text = statusText,
-                                            style = GungunMonoStyle,
-                                            color = palette.secondaryText
-                                        )
                                     }
                                 }
                             }
@@ -359,7 +466,7 @@ fun ExploreScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showManageDialog = false
-                    installLauncher.launch(arrayOf("*/*"))
+                    showAddSourceDialog = true
                 }) {
                     Text("Add", color = palette.accent)
                 }
@@ -390,7 +497,7 @@ fun ExploreScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isYouTubeMode) "YouTube Music" else "Explore",
+                        text = "Gungun",
                         style = MaterialTheme.typography.displayLarge,
                         color = palette.primaryText,
                         maxLines = 1,
@@ -401,14 +508,16 @@ fun ExploreScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = activeSource.signedInUserName ?: activeSource.name,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.accent
-                            )
+                            if (!activeSource.signedInUserName.isNullOrBlank()) {
+                                Text(
+                                    text = activeSource.signedInUserName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.accent
+                                )
+                            }
                             if (activeSource.supportsSignIn && activeSource.signedInUserName == null) {
                                 Text(
-                                    text = "· Sign in",
+                                    text = "Sign in",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = palette.primaryText,
                                     modifier = Modifier
@@ -457,13 +566,13 @@ fun ExploreScreen(
                                 leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                                 onClick = {
                                     showMenu = false
-                                    installLauncher.launch(arrayOf("*/*"))
+                                    showAddSourceDialog = true
                                 }
                             )
                             if (activeSource?.supportsSignIn == true) {
                                 if (activeSource.signedInUserName == null) {
                                     DropdownMenuItem(
-                                        text = { Text("Sign in to ${activeSource.name}") },
+                                        text = { Text("Sign in") },
                                         leadingIcon = { Icon(Icons.Rounded.AccountCircle, contentDescription = null) },
                                         onClick = {
                                             showMenu = false
@@ -524,7 +633,7 @@ fun ExploreScreen(
                     onValueChange = onSearchQueryChange,
                     placeholder = {
                         Text(
-                            if (isYouTubeMode) "Search YouTube Music" else "Search JioSaavn songs & albums",
+                            "Search songs & albums",
                             color = palette.secondaryText
                         )
                     },
@@ -583,7 +692,7 @@ fun ExploreScreen(
                             onClick = { onPlayTracks(onlineState.searchTracks, index, false) },
                             onFavoriteClick = { onToggleFavorite(track.id) },
                             onAddToQueueClick = { onAddToQueue(track) },
-                            onDownloadClick = { onDownloadTrack(track) },
+                            onDownloadClick = if (downloadAvailable) ({ onDownloadTrack(track) }) else null,
                             onMoreClick = { onTrackMoreClick(track) }
                         )
                     }
@@ -596,8 +705,8 @@ fun ExploreScreen(
             item {
                 EmptyState(
                     icon = Icons.Rounded.MusicNote,
-                    title = "Nothing here yet",
-                    message = "Open the 3-dots menu above to add a music source."
+                    title = "No online source added",
+                    message = "Add a source from the 3-dots menu to play online music. You can browse your offline music in Search."
                 )
             }
             return@LazyColumn
@@ -656,7 +765,7 @@ fun ExploreScreen(
                                 modifier = Modifier.size(34.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Connect YouTube Music", style = MaterialTheme.typography.titleMedium, color = palette.primaryText)
+                                Text("Connect your account", style = MaterialTheme.typography.titleMedium, color = palette.primaryText)
                                 Text("See your playlists, liked mixes, and personalized picks.", style = MaterialTheme.typography.bodySmall, color = palette.secondaryText)
                             }
                             GlassButton(
@@ -703,7 +812,7 @@ fun ExploreScreen(
                                 onClick = { onPlayTracks(libShelf.tracks, idx, false) },
                                 onFavoriteClick = { onToggleFavorite(track.id) },
                                 onAddToQueueClick = { onAddToQueue(track) },
-                                onDownloadClick = { onDownloadTrack(track) },
+                                onDownloadClick = if (downloadAvailable) ({ onDownloadTrack(track) }) else null,
                                 onMoreClick = { onTrackMoreClick(track) }
                             )
                         }
@@ -754,7 +863,7 @@ fun ExploreScreen(
                                 onClick = { onPlayTracks(mostPlayed, index, false) },
                                 onFavoriteClick = { onToggleFavorite(track.id) },
                                 onAddToQueueClick = { onAddToQueue(track) },
-                                onDownloadClick = { onDownloadTrack(track) },
+                                onDownloadClick = if (downloadAvailable) ({ onDownloadTrack(track) }) else null,
                                 onMoreClick = { onTrackMoreClick(track) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -766,7 +875,7 @@ fun ExploreScreen(
             // Home Shelves + Trending / Quick Picks
             if (ytFilter == YtFilterChip.ALL || ytFilter == YtFilterChip.TRENDING) {
                 when {
-                    onlineState.isLoadingTrending -> item { LoadingState("Loading YouTube Music…") }
+                    onlineState.isLoadingTrending -> item { LoadingState("Loading music…") }
                     onlineState.trendingError != null -> item {
                         ErrorState(
                             title = "Couldn't load music",
@@ -817,7 +926,7 @@ fun ExploreScreen(
                                         onClick = { onPlayTracks(shelf.tracks, idx, false) },
                                         onFavoriteClick = { onToggleFavorite(track.id) },
                                         onAddToQueueClick = { onAddToQueue(track) },
-                                        onDownloadClick = { onDownloadTrack(track) },
+                                        onDownloadClick = if (downloadAvailable) ({ onDownloadTrack(track) }) else null,
                                         onMoreClick = { onTrackMoreClick(track) }
                                     )
                                 }
@@ -841,7 +950,7 @@ fun ExploreScreen(
                                 onClick = { onPlayTracks(onlineState.trendingTracks, index, false) },
                                 onFavoriteClick = { onToggleFavorite(track.id) },
                                 onAddToQueueClick = { onAddToQueue(track) },
-                                onDownloadClick = { onDownloadTrack(track) },
+                                onDownloadClick = if (downloadAvailable) ({ onDownloadTrack(track) }) else null,
                                 onMoreClick = { onTrackMoreClick(track) }
                             )
                         }
@@ -869,7 +978,7 @@ fun ExploreScreen(
             }
 
             when {
-                onlineState.isLoadingTrending -> item { LoadingState("Loading JioSaavn…") }
+                onlineState.isLoadingTrending -> item { LoadingState("Loading music…") }
                 onlineState.trendingError != null -> item {
                     ErrorState(
                         title = "Couldn't load music",
@@ -904,6 +1013,7 @@ fun ExploreScreen(
                                     SaavnFeatureCard(
                                         track = track,
                                         isCurrent = playback.currentTrack?.id == track.id,
+                                        downloadAvailable = downloadAvailable,
                                         onClick = { onPlayTracks(onlineState.trendingTracks, index, false) },
                                         onQueueClick = { onAddToQueue(track) },
                                         onDownloadClick = { onDownloadTrack(track) }
@@ -947,7 +1057,7 @@ fun ExploreScreen(
                             onClick = { onPlayTracks(onlineState.trendingTracks, index, false) },
                             onFavoriteClick = { onToggleFavorite(track.id) },
                             onAddToQueueClick = { onAddToQueue(track) },
-                            onDownloadClick = { onDownloadTrack(track) },
+                            onDownloadClick = if (downloadAvailable) ({ onDownloadTrack(track) }) else null,
                             onMoreClick = { onTrackMoreClick(track) }
                         )
                     }
@@ -961,6 +1071,7 @@ fun ExploreScreen(
 private fun SaavnFeatureCard(
     track: Track,
     isCurrent: Boolean,
+    downloadAvailable: Boolean,
     onClick: () -> Unit,
     onQueueClick: () -> Unit,
     onDownloadClick: () -> Unit
@@ -1014,19 +1125,21 @@ private fun SaavnFeatureCard(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                    IconButton(
-                        onClick = onDownloadClick,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.55f))
-                    ) {
-                        Icon(
-                            Icons.Rounded.Download,
-                            contentDescription = "Download",
-                            tint = palette.accent,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    if (downloadAvailable) {
+                        IconButton(
+                            onClick = onDownloadClick,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.55f))
+                        ) {
+                            Icon(
+                                Icons.Rounded.Download,
+                                contentDescription = "Download",
+                                tint = palette.accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }

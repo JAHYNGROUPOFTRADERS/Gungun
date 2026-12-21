@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude extension credentials, legacy plaintext prefs, and WebView cookies from backup -->
+    <exclude domain="sharedpref" path="echo_ext_" />
+    <exclude domain="sharedpref" path="echo_secure_" />
+    <exclude domain="database" path="webview.db" />
+    <exclude domain="database" path="webviewCache.db" />
+    <exclude domain="root" path="app_webview/" />
+</full-backup-content>
