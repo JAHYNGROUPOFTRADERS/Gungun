@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gungun.music.GungunApplication
 import com.gungun.music.data.extension.ExtensionManager
+import com.gungun.music.data.extension.ExtensionPreview
 import com.gungun.music.data.extension.InstalledExtension
 import com.gungun.music.domain.model.SourceCollection
 import com.gungun.music.domain.model.SourceShelf
@@ -50,6 +51,7 @@ data class OnlineUiState(
     val searchError: String? = null,
     val extensions: List<InstalledExtension> = emptyList(),
     val activeSourceId: String = ExtensionManager.DEFAULT_SOURCE_ID,
+    val pendingExtensionConsent: ExtensionPreview? = null,
     val message: String? = null
 )
 
@@ -164,9 +166,8 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
                 val preferred = _onlineState.value.activeSourceId
                 val resolvedActive = when {
                     preferred in currentIds -> preferred
-                    ExtensionManager.DEFAULT_SOURCE_ID in currentIds -> ExtensionManager.DEFAULT_SOURCE_ID
                     installed.isNotEmpty() -> installed.first().id
-                    else -> preferred
+                    else -> ""
                 }
                 _onlineState.update {
                     it.copy(
@@ -313,8 +314,32 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
 
     fun installExtension(uri: Uri) {
         viewModelScope.launch {
-            _onlineState.update { it.copy(message = "Installing extension…") }
-            extensionManager.install(uri)
+            _onlineState.update { it.copy(message = "Inspecting extension package…") }
+            val sourceLabel = resolveDisplayName(uri)
+            extensionManager.stageAndInspect(uri, sourceLabel = sourceLabel)
+                .onSuccess { preview ->
+                    _onlineState.update {
+                        it.copy(
+                            pendingExtensionConsent = preview,
+                            message = null
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _onlineState.update {
+                        it.copy(message = "Rejected extension: ${error.message ?: "invalid package"}")
+                    }
+                }
+        }
+    }
+
+    fun confirmExtensionInstall() {
+        val pending = _onlineState.value.pendingExtensionConsent ?: return
+        viewModelScope.launch {
+            _onlineState.update {
+                it.copy(pendingExtensionConsent = null, message = "Installing ${pending.name}…")
+            }
+            extensionManager.confirmInstall(pending.stagingId)
                 .onSuccess { installed ->
                     _onlineState.update {
                         it.copy(
@@ -331,6 +356,28 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
         }
+    }
+
+    fun cancelExtensionInstall() {
+        val pending = _onlineState.value.pendingExtensionConsent ?: return
+        _onlineState.update { it.copy(pendingExtensionConsent = null, message = "Extension install cancelled.") }
+        viewModelScope.launch {
+            extensionManager.cancelStagedInstall(pending.stagingId)
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String {
+        return runCatching {
+            app.contentResolver.query(
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: (uri.lastPathSegment ?: "Local file")
     }
 
     fun removeExtension(id: String) {

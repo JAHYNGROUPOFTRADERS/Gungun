@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="licenses_section_title">परिचय और कानूनी जानकारी</string>
+    <string name="licenses_entry_title">ओपन सोर्स लाइसेंस</string>
+    <string name="licenses_entry_subtitle">थर्ड-पार्टी लाइब्रेरी, संस्करण और लाइसेंस सूचनाएँ</string>
+    <string name="licenses_screen_title">ओपन सोर्स लाइसेंस</string>
+    <string name="licenses_search_placeholder">लाइब्रेरी या लाइसेंस खोजें</string>
+    <string name="licenses_back_cd">वापस जाएँ</string>
+    <string name="licenses_clear_search_cd">खोज साफ़ करें</string>
+    <string name="licenses_source_label">सोर्स रिपॉज़िटरी</string>
+    <string name="licenses_view_text">लाइसेंस टेक्स्ट देखें</string>
+    <string name="licenses_hide_text">लाइसेंस टेक्स्ट छिपाएँ</string>
+    <string name="licenses_empty_title">कोई मिलान वाली लाइब्रेरी नहीं</string>
+    <string name="licenses_empty_message">लाइब्रेरी नाम, डेवलपर या लाइसेंस से खोजकर देखें।</string>
+    <string name="licenses_disclaimer">बंडल किए गए लाइसेंस टेक्स्ट ऑफ़लाइन उपलब्ध हैं। अनसुलझे कानूनी समीक्षा नोट्स के लिए THIRD_PARTY_DEPENDENCY_INVENTORY.md देखें।</string>
+</resources>

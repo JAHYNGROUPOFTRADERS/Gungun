@@ -67,13 +67,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.gungun.music.data.extension.ExtensionManager
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
+import com.gungun.music.data.extension.ExtensionPreview
 import com.gungun.music.domain.model.PlaybackState
 import com.gungun.music.domain.model.SourceCollection
 import com.gungun.music.domain.model.Track
+import com.gungun.music.ui.GungunViewModel
 import com.gungun.music.ui.OnlineUiState
 import com.gungun.music.ui.components.AlbumArtwork
 import com.gungun.music.ui.components.EchoWebViewLoginDialog
@@ -122,13 +126,21 @@ fun ExploreScreen(
     onOpenCollection: (SourceCollection) -> Unit,
     onCloseCollection: () -> Unit,
     onDismissMessage: () -> Unit,
-    contentPadding: PaddingValues = PaddingValues(bottom = 160.dp)
+    contentPadding: PaddingValues = PaddingValues(bottom = 160.dp),
+    onConfirmExtensionInstall: (() -> Unit)? = null,
+    onCancelExtensionInstall: (() -> Unit)? = null
 ) {
     val palette = GungunTheme.palette
+    val context = LocalContext.current
+    val activityVm = remember(context) {
+        (context as? ViewModelStoreOwner)?.let {
+            runCatching { ViewModelProvider(it)[GungunViewModel::class.java] }.getOrNull()
+        }
+    }
     val hasSources = onlineState.extensions.isNotEmpty()
     val activeSource = onlineState.extensions.firstOrNull { it.id == onlineState.activeSourceId }
         ?: onlineState.extensions.firstOrNull()
-    val isYouTubeMode = activeSource?.id == ExtensionManager.YOUTUBE_SOURCE_ID
+    val isYouTubeMode = false
 
     var showMenu by remember { mutableStateOf(false) }
     var showManageDialog by remember { mutableStateOf(false) }
@@ -142,7 +154,22 @@ fun ExploreScreen(
         if (uri != null) onInstallExtension(uri)
     }
 
-    // WebView login dialog for sources implementing LoginClient.WebView (YouTube Music).
+    // Explicit user consent dialog shown before ANY user-provided extension code is loaded.
+    onlineState.pendingExtensionConsent?.let { preview ->
+        ExtensionInstallConsentDialog(
+            preview = preview,
+            onConfirm = {
+                if (onConfirmExtensionInstall != null) onConfirmExtensionInstall()
+                else activityVm?.confirmExtensionInstall()
+            },
+            onCancel = {
+                if (onCancelExtensionInstall != null) onCancelExtensionInstall()
+                else activityVm?.cancelExtensionInstall()
+            }
+        )
+    }
+
+    // WebView login dialog for sources implementing LoginClient.WebView.
     loginRequest?.let { (sourceId, req) ->
         val label = onlineState.extensions.firstOrNull { it.id == sourceId }?.name ?: "Account"
         EchoWebViewLoginDialog(
@@ -524,7 +551,7 @@ fun ExploreScreen(
                     onValueChange = onSearchQueryChange,
                     placeholder = {
                         Text(
-                            if (isYouTubeMode) "Search YouTube Music" else "Search JioSaavn songs & albums",
+                            "Search ${activeSource?.name ?: "source"}",
                             color = palette.secondaryText
                         )
                     },
@@ -596,8 +623,8 @@ fun ExploreScreen(
             item {
                 EmptyState(
                     icon = Icons.Rounded.MusicNote,
-                    title = "Nothing here yet",
-                    message = "Open the 3-dots menu above to add a music source."
+                    title = "No authorized source configured",
+                    message = "Gungun does not bundle unofficial scrapers. Your local music player works offline independently, or you can import a compatible extension from the menu above after reviewing its security details."
                 )
             }
             return@LazyColumn
@@ -1162,6 +1189,106 @@ private fun YouTubeSquareCard(
             color = if (isCurrent) palette.accent else palette.primaryText,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ExtensionInstallConsentDialog(
+    preview: ExtensionPreview,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val palette = GungunTheme.palette
+    AlertDialog(
+        onDismissRequest = onCancel,
+        containerColor = palette.surfaceHigh,
+        title = {
+            Text(
+                text = "Review Extension Before Install",
+                style = MaterialTheme.typography.titleLarge,
+                color = palette.primaryText
+            )
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 380.dp),
+                verticalArrangement = Arrangement.spacedBy(GungunSpacing.xs)
+            ) {
+                item {
+                    ConsentDetailRow(label = "Name", value = "${preview.name} (${preview.version})")
+                    ConsentDetailRow(label = "Package ID", value = preview.id)
+                    ConsentDetailRow(label = "Developer / Publisher", value = preview.developer ?: "Unknown / Not declared")
+                    ConsentDetailRow(label = "File source", value = preview.sourceLabel)
+                    ConsentDetailRow(label = "Verification status", value = preview.verificationStatus.label)
+                    ConsentDetailRow(
+                        label = "SHA-256 (file integrity only)",
+                        value = preview.sha256.chunked(16).joinToString("\n"),
+                        mono = true
+                    )
+                }
+                item {
+                    Text(
+                        text = "Capabilities",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.accent,
+                        modifier = Modifier.padding(top = GungunSpacing.xs)
+                    )
+                    preview.capabilities.forEach { cap ->
+                        Text(
+                            text = "• $cap",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.secondaryText
+                        )
+                    }
+                }
+                item {
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = GungunSpacing.xs),
+                        elevated = true,
+                        contentPadding = PaddingValues(GungunSpacing.sm)
+                    ) {
+                        Text(
+                            text = preview.securityWarning,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.primaryText
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Install Anyway", color = palette.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text("Cancel", color = palette.secondaryText)
+            }
+        }
+    )
+}
+
+@Composable
+private fun ConsentDetailRow(
+    label: String,
+    value: String,
+    mono: Boolean = false
+) {
+    val palette = GungunTheme.palette
+    Column(modifier = Modifier.padding(vertical = 2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.secondaryText
+        )
+        Text(
+            text = value,
+            style = if (mono) GungunMonoStyle else MaterialTheme.typography.bodyMedium,
+            color = palette.primaryText
         )
     }
 }

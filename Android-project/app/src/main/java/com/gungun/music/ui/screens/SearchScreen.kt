@@ -229,7 +229,7 @@ fun SearchScreen(
                 when {
                     onlineState.extensions.isEmpty() -> item {
                         Text(
-                            text = "No online source active. Add one from the 3-dots menu in Explore.",
+                            text = "No authorized online source configured. Local music search works offline; you can add a compatible extension in Explore.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.secondaryText,
                             modifier = Modifier.padding(horizontal = GungunSpacing.md, vertical = GungunSpacing.xs)

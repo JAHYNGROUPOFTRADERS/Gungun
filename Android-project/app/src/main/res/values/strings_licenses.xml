@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="licenses_section_title">About &amp; Legal</string>
+    <string name="licenses_entry_title">Open Source Licenses</string>
+    <string name="licenses_entry_subtitle">Third-party libraries, versions, and license notices</string>
+    <string name="licenses_screen_title">Open Source Licenses</string>
+    <string name="licenses_search_placeholder">Search libraries or licenses</string>
+    <string name="licenses_back_cd">Back</string>
+    <string name="licenses_clear_search_cd">Clear search</string>
+    <string name="licenses_source_label">Source repository</string>
+    <string name="licenses_view_text">View license text</string>
+    <string name="licenses_hide_text">Hide license text</string>
+    <string name="licenses_empty_title">No matching libraries</string>
+    <string name="licenses_empty_message">Try searching by library name, developer, or license.</string>
+    <string name="licenses_disclaimer">Bundled license texts are available offline. See THIRD_PARTY_DEPENDENCY_INVENTORY.md for unresolved legal-review notes.</string>
+</resources>

@@ -24,20 +24,30 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.gungun.music.R
 import com.gungun.music.domain.model.AppSettings
 import com.gungun.music.ui.components.GlassButton
 import com.gungun.music.ui.components.GlassCard
+import com.gungun.music.ui.components.GungunBackground
 import com.gungun.music.ui.theme.GungunAccentPreset
 import com.gungun.music.ui.theme.GungunMonoStyle
 import com.gungun.music.ui.theme.GungunRadii
@@ -63,6 +73,20 @@ fun SettingsScreen(
     contentPadding: PaddingValues = PaddingValues(bottom = 160.dp)
 ) {
     val palette = GungunTheme.palette
+    var showOpenSourceLicenses by rememberSaveable { mutableStateOf(false) }
+
+    if (showOpenSourceLicenses) {
+        Dialog(
+            onDismissRequest = { showOpenSourceLicenses = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            GungunBackground {
+                OpenSourceLicensesScreen(
+                    onBack = { showOpenSourceLicenses = false }
+                )
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -278,6 +302,30 @@ fun SettingsScreen(
                         text = "Clear Listening History",
                         icon = Icons.Rounded.DeleteOutline,
                         onClick = onClearHistory,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // About & Legal
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
+                    Text(
+                        text = stringResource(R.string.licenses_section_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.accent
+                    )
+                    Text(
+                        text = stringResource(R.string.licenses_entry_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.secondaryText
+                    )
+                    GlassButton(
+                        text = stringResource(R.string.licenses_entry_title),
+                        icon = Icons.Rounded.Policy,
+                        onClick = { showOpenSourceLicenses = true },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
