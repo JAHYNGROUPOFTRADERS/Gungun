@@ -1,6 +1,8 @@
 package com.gungun.music.data.extension
 
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import android.webkit.CookieManager
 import com.gungun.music.data.security.SecureCredentialStore
 import com.gungun.music.domain.model.ResolvedStream
@@ -29,6 +31,7 @@ import dev.brahmkshatriya.echo.common.models.User
 import dev.brahmkshatriya.echo.common.settings.Settings
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
@@ -56,7 +59,13 @@ class EchoExtensionAdapter(
 
     // Keeps full Echo Track/Playlist/Album objects so loadTrack/loadTracks receive
     // the exact data and extras produced by the extension.
+    private data class CachedStream(
+        val stream: ResolvedStream,
+        val expiresAtMs: Long
+    )
+
     private val echoTrackCache = ConcurrentHashMap<String, EchoTrack>()
+    private val resolvedStreamCache = ConcurrentHashMap<String, CachedStream>()
     private val echoPlaylistCache = ConcurrentHashMap<String, Playlist>()
     private val echoAlbumCache = ConcurrentHashMap<String, Album>()
 
@@ -182,15 +191,36 @@ class EchoExtensionAdapter(
 
     /** Resolves both the playable URL and any required HTTP headers for [track]. */
     suspend fun resolveStreamWithHeaders(track: Track): ResolvedStream {
+        val nowWallMs = System.currentTimeMillis()
+        resolvedStreamCache[track.id]?.let { cached ->
+            if (cached.expiresAtMs > nowWallMs) {
+                Log.d("GungunPerf", "[$id] resolve cache hit for \"${track.title}\" (0 ms)")
+                return cached.stream
+            } else {
+                resolvedStreamCache.remove(track.id)
+            }
+        }
+
+        val totalStart = SystemClock.elapsedRealtime()
         ensureInitialized()
         val trackClient = client as? TrackClient
             ?: throw IllegalStateException("$displayName cannot resolve stream URLs.")
-        val echoTrack = echoTrackCache[track.id] ?: EchoTrack(
-            id = track.id,
-            title = track.title
-        )
-        val loadedTrack = trackClient.loadTrack(echoTrack, isDownload = false)
-        echoTrackCache[track.id] = loadedTrack
+
+        val cachedEchoTrack = echoTrackCache[track.id]
+        val loadedTrack = if (cachedEchoTrack != null && cachedEchoTrack.streamables.isNotEmpty()) {
+            Log.d("GungunPerf", "[$id] loadTrack cache hit for \"${track.title}\"")
+            cachedEchoTrack
+        } else {
+            val t0 = SystemClock.elapsedRealtime()
+            val echoTrack = cachedEchoTrack ?: EchoTrack(
+                id = track.id,
+                title = track.title
+            )
+            val fetched = trackClient.loadTrack(echoTrack, isDownload = false)
+            echoTrackCache[track.id] = fetched
+            Log.d("GungunPerf", "[$id] loadTrack took ${SystemClock.elapsedRealtime() - t0} ms for \"${track.title}\"")
+            fetched
+        }
 
         val serverStreamables = loadedTrack.streamables
             .filter { it.type == Streamable.MediaType.Server }
@@ -201,9 +231,12 @@ class EchoExtensionAdapter(
         }
 
         var lastError: Throwable? = null
-        for (streamable in serverStreamables) {
+        for ((idx, streamable) in serverStreamables.withIndex()) {
+            val t1 = SystemClock.elapsedRealtime()
             try {
-                val media = trackClient.loadStreamableMedia(streamable, isDownload = false)
+                val media = withTimeout(5_000L) {
+                    trackClient.loadStreamableMedia(streamable, isDownload = false)
+                }
                 if (media is Streamable.Media.Server) {
                     val bestHttp = media.sources
                         .filterIsInstance<Streamable.Source.Http>()
@@ -213,14 +246,25 @@ class EchoExtensionAdapter(
                             it.request.url.startsWith("https://") || it.request.url.startsWith("http://")
                         }
                     if (bestHttp != null) {
-                        return ResolvedStream(
+                        val resolved = ResolvedStream(
                             url = bestHttp.request.url,
                             headers = bestHttp.request.headers
                         )
+                        resolvedStreamCache[track.id] = CachedStream(
+                            stream = resolved,
+                            expiresAtMs = System.currentTimeMillis() + 30L * 60L * 1000L
+                        )
+                        Log.d(
+                            "GungunPerf",
+                            "[$id] loadStreamableMedia #$idx (q=${streamable.quality}) took ${SystemClock.elapsedRealtime() - t1} ms, total=${SystemClock.elapsedRealtime() - totalStart} ms"
+                        )
+                        return resolved
                     }
                 }
+                Log.d("GungunPerf", "[$id] loadStreamableMedia #$idx returned no HTTP audio (${SystemClock.elapsedRealtime() - t1} ms)")
             } catch (t: Throwable) {
                 lastError = t
+                Log.w("GungunPerf", "[$id] loadStreamableMedia #$idx failed after ${SystemClock.elapsedRealtime() - t1} ms: ${t.message}")
             }
         }
         throw IllegalStateException(

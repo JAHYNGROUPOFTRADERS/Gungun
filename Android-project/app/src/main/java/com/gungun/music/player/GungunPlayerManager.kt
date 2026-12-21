@@ -3,6 +3,8 @@ package com.gungun.music.player
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -46,6 +48,9 @@ class GungunPlayerManager(
     private var progressJob: Job? = null
     private var sleepTimerJob: Job? = null
     private var resolveJob: Job? = null
+    private var prefetchJob: Job? = null
+    private var playTapStartMs: Long = 0L
+    private var awaitingFirstReady: Boolean = false
 
     private var originalQueue: List<Track> = emptyList()
     private val trackById = HashMap<String, Track>()
@@ -71,6 +76,12 @@ class GungunPlayerManager(
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY && awaitingFirstReady) {
+                awaitingFirstReady = false
+                val elapsed = SystemClock.elapsedRealtime() - playTapStartMs
+                val title = _state.value.currentTrack?.title ?: "?"
+                Log.d("GungunPerf", "tap -> STATE_READY took $elapsed ms for \"$title\"")
+            }
             _state.update {
                 it.copy(
                     isBuffering = playbackState == Player.STATE_BUFFERING,
@@ -219,16 +230,26 @@ class GungunPlayerManager(
                 return
             }
             resolveJob = scope.launch {
-                when (val result = resolver.resolveStreamUrl(track)) {
+                playTapStartMs = SystemClock.elapsedRealtime()
+                awaitingFirstReady = true
+                when (val result = resolver.resolveStream(track)) {
                     is OnlineResult.Success -> {
+                        val resolveMs = SystemClock.elapsedRealtime() - playTapStartMs
+                        Log.d(
+                            "GungunPerf",
+                            "resolveStream took $resolveMs ms (headers=${result.data.headers.size}) for \"${track.title}\""
+                        )
+                        GungunPlaybackService.putStreamHeaders(result.data.url, result.data.headers)
                         val mc = controller
                         if (mc != null) {
-                            mc.setMediaItem(toMediaItem(track, result.data), 0L)
+                            mc.setMediaItem(toMediaItem(track, result.data.url), 0L)
                             mc.prepare()
                             mc.play()
                         }
+                        prefetchNextOnlineTrack(index + 1, resolver)
                     }
                     is OnlineResult.Error -> {
+                        awaitingFirstReady = false
                         _state.update {
                             it.copy(
                                 isBuffering = false,
@@ -240,11 +261,29 @@ class GungunPlayerManager(
                 }
             }
         } else {
+            awaitingFirstReady = false
             val mc = controller
             if (mc != null) {
                 mc.setMediaItem(toMediaItem(track, track.mediaUri), 0L)
                 mc.prepare()
                 mc.play()
+            }
+        }
+    }
+
+    private fun prefetchNextOnlineTrack(nextIndex: Int, resolver: StreamingResolver) {
+        val nextTrack = _state.value.queue.getOrNull(nextIndex) ?: return
+        if (!nextTrack.isOnline) return
+        prefetchJob?.cancel()
+        prefetchJob = scope.launch {
+            runCatching {
+                when (val res = resolver.resolveStream(nextTrack)) {
+                    is OnlineResult.Success -> {
+                        GungunPlaybackService.putStreamHeaders(res.data.url, res.data.headers)
+                        Log.d("GungunPerf", "prefetched next track \"${nextTrack.title}\"")
+                    }
+                    is OnlineResult.Error -> Unit
+                }
             }
         }
     }
