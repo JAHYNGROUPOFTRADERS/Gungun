@@ -26,12 +26,12 @@ class GungunPlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        // Configure HTTP data source to follow HTTPS redirects for online extension streams
+        // Configure HTTP data source without cross-protocol redirects to prevent HTTPS->HTTP downgrades.
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("GungunMusic/1.0")
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(20_000)
-            .setAllowCrossProtocolRedirects(true)
+            .setAllowCrossProtocolRedirects(false)
 
         val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
