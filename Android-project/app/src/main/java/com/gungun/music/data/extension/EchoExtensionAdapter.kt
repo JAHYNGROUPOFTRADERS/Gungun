@@ -234,7 +234,7 @@ class EchoExtensionAdapter(
         for ((idx, streamable) in serverStreamables.withIndex()) {
             val t1 = SystemClock.elapsedRealtime()
             try {
-                val media = withTimeout(5_000L) {
+                val media = withTimeout(25_000L) {
                     trackClient.loadStreamableMedia(streamable, isDownload = false)
                 }
                 if (media is Streamable.Media.Server) {
