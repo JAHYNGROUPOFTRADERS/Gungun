@@ -47,12 +47,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.gungun.music.R
 import com.gungun.music.domain.model.SourceType
 import com.gungun.music.domain.model.Track
 import com.gungun.music.ui.theme.GungunMonoStyle
@@ -287,8 +289,8 @@ fun SourceIndicator(
 ) {
     val palette = GungunTheme.palette
     val label = when (source) {
-        SourceType.LOCAL -> "Local"
-        SourceType.EXTENSION -> "Online"
+        SourceType.LOCAL -> stringResource(R.string.label_source_local)
+        SourceType.EXTENSION -> stringResource(R.string.label_source_online)
     }
     Text(
         text = label.uppercase(Locale.getDefault()),
@@ -380,7 +382,7 @@ fun SongListItem(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = "Playing",
+                        contentDescription = stringResource(R.string.label_playing),
                         tint = palette.accent,
                         modifier = Modifier.size(22.dp)
                     )
@@ -419,7 +421,9 @@ fun SongListItem(
         ) {
             Icon(
                 imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
+                contentDescription = stringResource(
+                    if (isFavorite) R.string.label_remove_favorite else R.string.label_add_favorite
+                ),
                 tint = if (isFavorite) palette.accent else palette.secondaryText,
                 modifier = Modifier.size(20.dp)
             )
@@ -431,7 +435,7 @@ fun SongListItem(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                    contentDescription = "Add to queue",
+                    contentDescription = stringResource(R.string.action_add_to_queue),
                     tint = palette.secondaryText,
                     modifier = Modifier.size(19.dp)
                 )
@@ -444,7 +448,7 @@ fun SongListItem(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Download,
-                    contentDescription = "Download",
+                    contentDescription = stringResource(R.string.action_download),
                     tint = palette.accent,
                     modifier = Modifier.size(19.dp)
                 )
@@ -457,7 +461,7 @@ fun SongListItem(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = "More options",
+                    contentDescription = stringResource(R.string.action_more_options),
                     tint = palette.secondaryText,
                     modifier = Modifier.size(20.dp)
                 )
@@ -531,7 +535,7 @@ fun ErrorState(
         icon = icon,
         title = title,
         message = message,
-        actionLabel = "Retry",
+        actionLabel = stringResource(R.string.action_retry),
         onActionClick = onRetry,
         modifier = modifier
     )
@@ -539,7 +543,7 @@ fun ErrorState(
 
 @Composable
 fun LoadingState(
-    message: String = "Loading…",
+    message: String = stringResource(R.string.label_loading),
     modifier: Modifier = Modifier
 ) {
     val palette = GungunTheme.palette

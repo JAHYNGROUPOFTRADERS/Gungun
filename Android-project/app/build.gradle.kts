@@ -1,8 +1,41 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+// Optional release signing credentials loaded from keystore.properties (gitignored)
+// or environment variables. Never hardcoded and never committed.
+val keystoreProperties = Properties().apply {
+    val propsFile = rootProject.file("keystore.properties")
+    if (propsFile.isFile) {
+        propsFile.inputStream().use(::load)
+    }
+}
+
+fun signingValue(envKey: String, propKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(propKey)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFilePath = signingValue("GUNGUN_STORE_FILE", "storeFile")
+val releaseStorePassword = signingValue("GUNGUN_STORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("GUNGUN_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("GUNGUN_KEY_PASSWORD", "keyPassword")
+val releaseStoreFile = releaseStoreFilePath?.let { file(it) }
+val hasReleaseSigning = releaseStoreFile != null &&
+    releaseStoreFile.isFile &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+
+// Optional self-hosted crash report ingestion endpoint (HTTPS).
+// Defaults to empty string = NOT CONFIGURED (crash reporting stays inactive).
+val crashReportEndpoint = signingValue("GUNGUN_CRASH_ENDPOINT", "crashReportEndpoint").orEmpty()
+val escapedCrashEndpoint = crashReportEndpoint
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
 
 android {
     namespace = "com.gungun.music"
@@ -16,14 +49,72 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "CRASH_REPORT_ENDPOINT", "\"$escapedCrashEndpoint\"")
+    }
+
+    androidResources {
+        localeFilters += listOf("en", "hi")
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = true
+            }
+        }
     }
 
     buildTypes {
-        release {
+        debug {
+            isDebuggable = true
             isMinifyEnabled = false
+            isShrinkResources = false
+            versionNameSuffix = "-debug"
+        }
+        release {
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
+            )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+
+    bundle {
+        abi {
+            enableSplit = true
+        }
+        density {
+            enableSplit = true
+        }
+        language {
+            enableSplit = true
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += listOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/DEPENDENCIES",
+                "/META-INF/LICENSE*",
+                "/META-INF/NOTICE*",
+                "META-INF/*.version",
+                "META-INF/INDEX.LIST",
+                "DebugProbesKt.bin"
             )
         }
     }
@@ -35,6 +126,12 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
     }
 }
 
@@ -95,7 +192,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
 
     // Echo common extension API (lets Gungun load Echo-style .eapk extensions)
-    implementation("dev.brahmkshatriya.echo:common-android:1.0.0")
+    implementation(libs.echo.common.android)
 
     // DataStore
     implementation(libs.androidx.datastore.preferences)

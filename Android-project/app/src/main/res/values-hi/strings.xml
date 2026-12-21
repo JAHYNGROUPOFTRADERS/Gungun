@@ -1,0 +1,212 @@
+<resources>
+    <string name="app_name">गुनगुन</string>
+    <string name="app_tagline">आपका संगीत। आपका मूड। आपके नियम।</string>
+    <string name="app_logo_desc">गुनगुन लोगो</string>
+    <string name="app_version_label">संस्करण %1$s</string>
+    <string name="app_attribution">यथार्थ द्वारा निर्मित और 28 अप्रैल के लिए एक उपहार</string>
+
+    <!-- Navigation Tabs -->
+    <string name="tab_explore">एक्सप्लोर</string>
+    <string name="tab_search">खोजें</string>
+    <string name="tab_settings">सेटिंग्स</string>
+    <string name="tab_account">खाता</string>
+
+    <!-- Common Actions & States -->
+    <string name="action_back">वापस</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_save">सहेजें</string>
+    <string name="action_close">बंद करें</string>
+    <string name="action_ok">ठीक है</string>
+    <string name="action_clear">साफ़ करें</string>
+    <string name="action_create">बनाएँ</string>
+    <string name="action_delete">हटाएँ</string>
+    <string name="action_retry">फिर से प्रयास करें</string>
+    <string name="action_refresh">रिफ़्रेश</string>
+    <string name="action_add">जोड़ें</string>
+    <string name="action_continue">आगे बढ़ें</string>
+    <string name="action_play">चलाएँ</string>
+    <string name="action_pause">रोकें</string>
+    <string name="action_play_all">सभी चलाएँ</string>
+    <string name="action_shuffle">शफ़ल</string>
+    <string name="action_download">डाउनलोड</string>
+    <string name="action_play_next">अगला चलाएँ</string>
+    <string name="action_add_to_queue">क्यू में जोड़ें</string>
+    <string name="action_add_to_playlist">\"%1$s\" में जोड़ें</string>
+    <string name="action_remove">हटाएँ</string>
+    <string name="action_dismiss">बंद करें</string>
+    <string name="action_more_options">अधिक विकल्प</string>
+    <string name="action_sign_in">साइन इन</string>
+    <string name="action_sign_out_user">साइन आउट (%1$s)</string>
+    <string name="label_loading">लोड हो रहा है…</string>
+    <string name="label_searching">खोजा जा रहा है…</string>
+    <string name="label_playing">चल रहा है</string>
+    <string name="label_selected">चयनित</string>
+    <string name="label_source_local">लोकल</string>
+    <string name="label_source_online">ऑनलाइन</string>
+    <string name="label_add_favorite">पसंदीदा में जोड़ें</string>
+    <string name="label_remove_favorite">पसंदीदा से हटाएँ</string>
+    <string name="label_toggle_favorite">पसंदीदा बदलें</string>
+    <string name="label_move_up">ऊपर ले जाएँ</string>
+    <string name="label_move_down">नीचे ले जाएँ</string>
+    <string name="label_next_track">अगला गाना</string>
+    <string name="label_previous_track">पिछला गाना</string>
+    <string name="label_minimize_player">प्लेयर छोटा करें</string>
+    <string name="label_open_queue">क्यू खोलें</string>
+    <string name="label_repeat_mode">रिपीट मोड</string>
+    <string name="label_tracks_count">%1$d गाने</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">गुनगुन में आपका स्वागत है</string>
+    <string name="onboarding_name_label">आपका नाम</string>
+    <string name="onboarding_name_placeholder">अपना नाम लिखें</string>
+
+    <!-- Now Playing -->
+    <string name="now_playing_header">अभी चल रहा है</string>
+    <string name="now_playing_nothing">कुछ नहीं चल रहा</string>
+    <string name="now_playing_choose_song">अपनी लाइब्रेरी से कोई गाना चुनें</string>
+    <string name="now_playing_timer_pill">टाइमर %1$s</string>
+    <string name="now_playing_timer_on">टाइमर चालू</string>
+    <string name="now_playing_sleep">स्लीप</string>
+    <string name="now_playing_sleep_off">बंद</string>
+    <string name="now_playing_sleep_minutes">%1$d मिनट</string>
+
+    <!-- Queue -->
+    <string name="queue_title">क्यू</string>
+    <string name="queue_clear">क्यू साफ़ करें</string>
+    <string name="queue_smart_mode">स्मार्ट: %1$s</string>
+    <string name="queue_empty_title">क्यू खाली है</string>
+    <string name="queue_empty_message">अपनी अगली सूची बनाने के लिए किसी भी गाने पर \"क्यू में जोड़ें\" या \"अगला चलाएँ\" टैप करें।</string>
+    <string name="queue_up_next">अगला गाना</string>
+
+    <!-- Playlists -->
+    <string name="playlists_title">प्लेलिस्ट</string>
+    <string name="playlists_new">नई प्लेलिस्ट</string>
+    <string name="playlists_new_cd">नई प्लेलिस्ट बनाएँ</string>
+    <string name="playlists_delete_cd">प्लेलिस्ट हटाएँ</string>
+    <string name="playlists_empty_title">अभी कोई प्लेलिस्ट नहीं</string>
+    <string name="playlists_empty_message">अपने पसंदीदा मूड और एल्बम सहेजने के लिए अपनी पहली प्लेलिस्ट बनाएँ।</string>
+    <string name="playlists_detail_empty_title">प्लेलिस्ट खाली है</string>
+    <string name="playlists_detail_empty_message">यहाँ गाना जोड़ने के लिए लाइब्रेरी या खोज में किसी भी गाने का मेनू आइकन टैप करें।</string>
+    <string name="playlists_name_label">नाम</string>
+    <string name="playlists_desc_label">विवरण (वैकल्पिक)</string>
+    <string name="playlists_delete_title">\"%1$s\" हटाएँ?</string>
+    <string name="playlists_delete_message">इससे केवल प्लेलिस्ट हटेगी। आपकी ऑडियो फ़ाइलें सुरक्षित रहेंगी।</string>
+    <string name="playlists_meta">%1$d गाने · %2$s</string>
+
+    <!-- Smart Shuffle -->
+    <string name="shuffle_title">स्मार्ट शफ़ल</string>
+    <string name="shuffle_subtitle">100% ऑन-डिवाइस शफ़ल इंजन</string>
+    <string name="shuffle_mode_smart_title">स्मार्ट शफ़ल</string>
+    <string name="shuffle_mode_smart_desc">पसंदीदा गानों, कलाकारों के अंतर, स्किप इतिहास और हाल ही में सुने गए गानों को संतुलित करता है।</string>
+    <string name="shuffle_mode_pure_title">शुद्ध शफ़ल</string>
+    <string name="shuffle_mode_pure_desc">बिना किसी पक्षपात के पूरी क्यू का वास्तविक रैंडम क्रम।</string>
+    <string name="shuffle_mode_discovery_title">खोज शफ़ल</string>
+    <string name="shuffle_mode_discovery_desc">कम सुने गए या अनसुने गानों को आगे लाता है ताकि नयापन बना रहे।</string>
+    <string name="shuffle_tuning_title">ट्यूनिंग संकेत</string>
+    <string name="shuffle_avoid_recent">हाल ही में सुने गए गाने छोड़ें</string>
+    <string name="shuffle_hours_value">%1$d घंटे</string>
+    <string name="shuffle_artist_spacing">कलाकार और एल्बम में अंतर</string>
+    <string name="shuffle_favorite_boost">पसंदीदा गानों को प्राथमिकता</string>
+    <string name="shuffle_skip_penalty">स्किप किए गए गानों को नीचे रखें</string>
+    <string name="shuffle_apply_queue">मौजूदा क्यू पर लागू करें</string>
+
+    <!-- Settings -->
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_appearance">दिखावट</string>
+    <string name="settings_theme_system">सिस्टम</string>
+    <string name="settings_theme_dark">डार्क</string>
+    <string name="settings_theme_light">लाइट</string>
+    <string name="settings_accent_color">एक्सेंट रंग</string>
+    <string name="settings_language">भाषा</string>
+    <string name="settings_language_system">सिस्टम</string>
+    <string name="settings_dynamic_tint">डायनामिक एल्बम रंग</string>
+    <string name="settings_reduced_motion">कम एनीमेशन</string>
+    <string name="settings_liquid_glass">लिक्विड ग्लास</string>
+    <string name="settings_liquid_glass_desc">गुनगुन में ग्लास फ़्रॉस्ट, बॉर्डर की चमक और एम्बिएंट ग्लो नियंत्रित करें।</string>
+    <string name="settings_glass_subtle">हल्का</string>
+    <string name="settings_glass_balanced">संतुलित</string>
+    <string name="settings_glass_rich">गहरा</string>
+    <string name="settings_playback">प्लेबैक</string>
+    <string name="settings_gapless">गैपलेस प्लेबैक</string>
+    <string name="settings_configure_shuffle">स्मार्ट शफ़ल सेट करें (%1$s)</string>
+    <string name="settings_library_storage">लाइब्रेरी और स्टोरेज</string>
+    <string name="settings_indexed_tracks">इंडेक्स किए गए लोकल गाने</string>
+    <string name="settings_device_audio_size">डिवाइस ऑडियो आकार</string>
+    <string name="settings_rescan_music">डिवाइस संगीत दोबारा स्कैन करें</string>
+    <string name="settings_privacy">गोपनीयता</string>
+    <string name="settings_privacy_desc">कोई विज्ञापन नहीं। कोई ट्रैकिंग SDK नहीं। किसी खाते की ज़रूरत नहीं। आपका सुनने का इतिहास आपके डिवाइस पर ही सुरक्षित रहता है।</string>
+    <string name="settings_crash_reporting">क्रैश रिपोर्टिंग (वैकल्पिक)</string>
+    <string name="settings_crash_reporting_desc">सक्षम और कॉन्फ़िगर होने पर केवल संशोधित क्रैश स्टैक ट्रेस, ऐप संस्करण, Android संस्करण और डिवाइस मॉडल भेजता है। गानों के नाम, इतिहास, कुकीज़, टोकन या निजी फ़ाइलें कभी नहीं भेजता।</string>
+    <string name="settings_crash_endpoint_missing">स्थिति: इस बिल्ड में एंडपॉइंट कॉन्फ़िगर नहीं है — कोई रिपोर्ट नहीं भेजी जाएगी।</string>
+    <string name="settings_crash_endpoint_ready">स्थिति: सेल्फ़-होस्टेड HTTPS एंडपॉइंट कॉन्फ़िगर है।</string>
+    <string name="settings_clear_history">सुनने का इतिहास साफ़ करें</string>
+
+    <!-- Account -->
+    <string name="account_title">खाता</string>
+    <string name="account_default_name">संगीत प्रेमी</string>
+    <string name="account_edit_profile">प्रोफ़ाइल संपादित करें</string>
+    <string name="account_edit_profile_title">प्रोफ़ाइल संपादित करें</string>
+    <string name="account_age_value">उम्र: %1$s</string>
+    <string name="account_empty_bio">अपनी उम्र और परिचय जोड़ने के लिए पेंसिल आइकन पर टैप करें।</string>
+    <string name="account_name_label">नाम</string>
+    <string name="account_age_label">उम्र</string>
+    <string name="account_bio_label">परिचय</string>
+    <string name="account_bio_placeholder">अपने बारे में कुछ लिखें…</string>
+
+    <!-- Search -->
+    <string name="search_title">खोजें</string>
+    <string name="search_placeholder">डिवाइस के गाने और ऑनलाइन संगीत</string>
+    <string name="search_recent_title">हाल की खोजें</string>
+    <string name="search_empty_offline_title">डाउनलोड और ऑफ़लाइन संगीत</string>
+    <string name="search_empty_offline_message">जो गाने आप डाउनलोड करते हैं या डिवाइस में रखते हैं वे तुरंत ऑफ़लाइन सुनने के लिए यहाँ दिखते हैं।</string>
+    <string name="search_offline_header">डाउनलोड और ऑफ़लाइन (%1$d)</string>
+    <string name="search_device_header">आपके डिवाइस से (%1$d)</string>
+    <string name="search_online_header">ऑनलाइन</string>
+    <string name="search_no_online_source">कोई ऑनलाइन स्रोत सक्रिय नहीं है। एक्सप्लोर के 3-डॉट मेनू से जोड़ें।</string>
+    <string name="search_no_online_results">कोई मिलता-जुलता ऑनलाइन गाना नहीं मिला।</string>
+
+    <!-- Explore -->
+    <string name="explore_title">एक्सप्लोर</string>
+    <string name="explore_youtube_title">YouTube Music</string>
+    <string name="explore_chip_all">सभी</string>
+    <string name="explore_chip_library">आपकी लाइब्रेरी</string>
+    <string name="explore_chip_trending">ट्रेंडिंग</string>
+    <string name="explore_chip_history">इतिहास</string>
+    <string name="explore_manage_sources">स्रोत प्रबंधित करें</string>
+    <string name="explore_add_source">स्रोत जोड़ें</string>
+    <string name="explore_music_sources">संगीत स्रोत</string>
+    <string name="explore_no_sources_dialog">अभी कोई स्रोत उपलब्ध नहीं है। पैकेज फ़ाइल चुनने के लिए जोड़ें पर टैप करें।</string>
+    <string name="explore_sign_in_to">%1$s में साइन इन करें</string>
+    <string name="explore_sign_in_dot">· साइन इन</string>
+    <string name="explore_sign_in_issue">साइन-इन समस्या</string>
+    <string name="explore_sign_in_not_ready">साइन-इन अभी तैयार नहीं है। कृपया फिर से प्रयास करें।</string>
+    <string name="explore_close_sign_in">साइन इन बंद करें</string>
+    <string name="explore_returning_to_gungun">गुनगुन पर लौट रहे हैं…</string>
+    <string name="explore_search_youtube">YouTube Music खोजें</string>
+    <string name="explore_search_jiosaavn">JioSaavn गाने और एल्बम खोजें</string>
+    <string name="explore_search_unavailable">खोज उपलब्ध नहीं है</string>
+    <string name="explore_no_tracks_found">कोई गाना नहीं मिला</string>
+    <string name="explore_no_results_for">\"%1$s\" के लिए कोई परिणाम नहीं।</string>
+    <string name="explore_results_count">परिणाम (%1$d)</string>
+    <string name="explore_nothing_here_title">यहाँ अभी कुछ नहीं है</string>
+    <string name="explore_nothing_here_message">संगीत स्रोत जोड़ने के लिए ऊपर 3-डॉट मेनू खोलें।</string>
+    <string name="explore_connect_youtube">YouTube Music जोड़ें</string>
+    <string name="explore_connect_youtube_desc">अपनी प्लेलिस्ट, पसंदीदा मिक्स और व्यक्तिगत सुझाव देखें।</string>
+    <string name="explore_your_playlists">आपकी प्लेलिस्ट</string>
+    <string name="explore_liked_saved">पसंदीदा और सहेजे गए</string>
+    <string name="explore_recently_played">हाल ही में सुने गए</string>
+    <string name="explore_most_played">सबसे ज़्यादा सुने गए</string>
+    <string name="explore_loading_youtube">YouTube Music लोड हो रहा है…</string>
+    <string name="explore_loading_jiosaavn">JioSaavn लोड हो रहा है…</string>
+    <string name="explore_loading_tracks">गाने लोड हो रहे हैं…</string>
+    <string name="explore_could_not_load">संगीत लोड नहीं हो सका</string>
+    <string name="explore_no_picks_title">अभी कोई सुझाव नहीं</string>
+    <string name="explore_no_picks_message">संगीत चलाने के लिए रिफ़्रेश पर टैप करें या ऊपर खोजें।</string>
+    <string name="explore_quick_picks">क्विक पिक्स और ट्रेंडिंग</string>
+    <string name="explore_no_tracks_loaded">कोई गाना लोड नहीं हुआ</string>
+    <string name="explore_no_playable_items">इस प्लेलिस्ट में चलाने योग्य गाने नहीं मिले।</string>
+    <string name="explore_featured_spotlight">फ़ीचर्ड स्पॉटलाइट</string>
+    <string name="explore_trending_songs">ट्रेंडिंग गाने</string>
+    <string name="explore_no_tracks_yet_title">अभी कोई गाना नहीं</string>
+    <string name="explore_no_tracks_yet_message">ट्रेंडिंग संगीत फिर से लोड करने के लिए ऊपर रिफ़्रेश टैप करें।</string>
+</resources>

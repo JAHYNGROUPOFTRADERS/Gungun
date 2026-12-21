@@ -37,8 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gungun.music.R
 import com.gungun.music.domain.model.PlaybackState
 import com.gungun.music.domain.model.PlaylistInfo
 import com.gungun.music.domain.model.Track
@@ -88,7 +90,7 @@ fun PlaylistsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    GlassIconButton(Icons.Rounded.ArrowBack, "Back", onClick = { selectedPlaylist = null })
+                    GlassIconButton(Icons.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = { selectedPlaylist = null })
                     Text(
                         text = detail.name,
                         style = MaterialTheme.typography.titleLarge,
@@ -99,7 +101,7 @@ fun PlaylistsScreen(
                     )
                     GlassIconButton(
                         Icons.Rounded.Delete,
-                        "Delete playlist",
+                        stringResource(R.string.playlists_delete_cd),
                         tint = palette.error,
                         onClick = { deleteConfirmPlaylist = detail }
                     )
@@ -113,14 +115,14 @@ fun PlaylistsScreen(
                         horizontalArrangement = Arrangement.spacedBy(GungunSpacing.sm)
                     ) {
                         GlassButton(
-                            text = "Play All",
+                            text = stringResource(R.string.action_play_all),
                             icon = Icons.Rounded.PlayArrow,
                             primary = true,
                             onClick = { onPlayTracks(tracks, 0, false) },
                             modifier = Modifier.weight(1f)
                         )
                         GlassButton(
-                            text = "Shuffle",
+                            text = stringResource(R.string.action_shuffle),
                             icon = Icons.Rounded.Shuffle,
                             onClick = { onPlayTracks(tracks, 0, true) },
                             modifier = Modifier.weight(1f)
@@ -131,8 +133,8 @@ fun PlaylistsScreen(
                 if (tracks.isEmpty()) {
                     EmptyState(
                         icon = Icons.Rounded.QueueMusic,
-                        title = "Playlist is empty",
-                        message = "Tap the menu icon on any song in Library or Search to add it here.",
+                        title = stringResource(R.string.playlists_detail_empty_title),
+                        message = stringResource(R.string.playlists_detail_empty_message),
                         modifier = Modifier.weight(1f)
                     )
                 } else {
@@ -167,17 +169,17 @@ fun PlaylistsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    GlassIconButton(Icons.Rounded.ArrowBack, "Back", onClick = onBack)
-                    Text("Playlists", style = MaterialTheme.typography.headlineLarge, color = palette.primaryText)
-                    GlassIconButton(Icons.Rounded.Add, "New playlist", onClick = { showCreateDialog = true })
+                    GlassIconButton(Icons.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
+                    Text(stringResource(R.string.playlists_title), style = MaterialTheme.typography.headlineLarge, color = palette.primaryText)
+                    GlassIconButton(Icons.Rounded.Add, stringResource(R.string.playlists_new_cd), onClick = { showCreateDialog = true })
                 }
 
                 if (playlists.isEmpty()) {
                     EmptyState(
                         icon = Icons.Rounded.QueueMusic,
-                        title = "No playlists yet",
-                        message = "Create your first playlist to organize your favorite moods and albums.",
-                        actionLabel = "New Playlist",
+                        title = stringResource(R.string.playlists_empty_title),
+                        message = stringResource(R.string.playlists_empty_message),
+                        actionLabel = stringResource(R.string.playlists_new),
                         onActionClick = { showCreateDialog = true },
                         modifier = Modifier.weight(1f)
                     )
@@ -202,13 +204,13 @@ fun PlaylistsScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(pl.name, style = MaterialTheme.typography.titleMedium, color = palette.primaryText)
                                         Text(
-                                            "${pl.trackCount} tracks · ${formatDurationMs(pl.totalDurationMs)}",
+                                            stringResource(R.string.playlists_meta, pl.trackCount, formatDurationMs(pl.totalDurationMs)),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = palette.secondaryText
                                         )
                                     }
                                     IconButton(onClick = { deleteConfirmPlaylist = pl }) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = palette.secondaryText)
+                                        Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.action_delete), tint = palette.secondaryText)
                                     }
                                 }
                             }
@@ -224,19 +226,19 @@ fun PlaylistsScreen(
         var desc by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            title = { Text("New Playlist") },
+            title = { Text(stringResource(R.string.playlists_new)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Name") },
+                        label = { Text(stringResource(R.string.playlists_name_label)) },
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = desc,
                         onValueChange = { desc = it },
-                        label = { Text("Description (optional)") },
+                        label = { Text(stringResource(R.string.playlists_desc_label)) },
                         singleLine = true
                     )
                 }
@@ -245,10 +247,10 @@ fun PlaylistsScreen(
                 TextButton(onClick = {
                     onCreatePlaylist(name, desc)
                     showCreateDialog = false
-                }) { Text("Create") }
+                }) { Text(stringResource(R.string.action_create)) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showCreateDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
@@ -256,17 +258,17 @@ fun PlaylistsScreen(
     deleteConfirmPlaylist?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteConfirmPlaylist = null },
-            title = { Text("Delete \"${target.name}\"?") },
-            text = { Text("This removes the playlist only. Your audio files stay untouched.") },
+            title = { Text(stringResource(R.string.playlists_delete_title, target.name)) },
+            text = { Text(stringResource(R.string.playlists_delete_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     onDeletePlaylist(target.id)
                     if (selectedPlaylist?.id == target.id) selectedPlaylist = null
                     deleteConfirmPlaylist = null
-                }) { Text("Delete") }
+                }) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteConfirmPlaylist = null }) { Text("Cancel") }
+                TextButton(onClick = { deleteConfirmPlaylist = null }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

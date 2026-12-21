@@ -21,6 +21,7 @@ import com.gungun.music.domain.model.PlaylistInfo
 import com.gungun.music.domain.model.ShuffleMode
 import com.gungun.music.domain.model.Track
 import com.gungun.music.domain.shuffle.ShuffleConfig
+import com.gungun.music.ui.localization.AppLanguage
 import com.gungun.music.ui.theme.GungunAccentPreset
 import com.gungun.music.ui.theme.GungunThemeMode
 import kotlinx.coroutines.Job
@@ -60,6 +61,10 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
     private val extensionManager = app.extensionManager
     private val preferences = app.preferences
     private val playerManager = app.playerManager
+    private val crashReporter = app.crashReporter
+
+    val isCrashEndpointConfigured: Boolean
+        get() = crashReporter.isEndpointConfigured
 
     val settings: StateFlow<AppSettings> = preferences.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -146,6 +151,7 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
             preferences.settingsFlow.collect { s ->
                 val prevSource = _onlineState.value.activeSourceId
                 _settingsLoaded.value = true
+                crashReporter.setConsentEnabled(s.crashReportingEnabled)
                 if (s.activeSourceId != prevSource) {
                     _onlineState.update { it.copy(activeSourceId = s.activeSourceId) }
                     if (_onlineState.value.extensions.isNotEmpty()) {
@@ -563,5 +569,17 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearListeningHistory() {
         viewModelScope.launch { repository.clearListeningHistory() }
+    }
+
+    fun setCrashReportingEnabled(enabled: Boolean) {
+        crashReporter.setConsentEnabled(enabled)
+        if (!enabled) {
+            crashReporter.clearPendingReports()
+        }
+        viewModelScope.launch { preferences.setCrashReportingEnabled(enabled) }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch { preferences.setAppLanguage(language) }
     }
 }

@@ -34,10 +34,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.gungun.music.R
 import com.gungun.music.domain.model.AppSettings
 import com.gungun.music.ui.components.GlassButton
 import com.gungun.music.ui.components.GlassCard
+import com.gungun.music.ui.localization.AppLanguage
 import com.gungun.music.ui.theme.GungunAccentPreset
 import com.gungun.music.ui.theme.GungunMonoStyle
 import com.gungun.music.ui.theme.GungunRadii
@@ -51,12 +54,15 @@ fun SettingsScreen(
     settings: AppSettings,
     trackCount: Int,
     totalSizeBytes: Long,
+    isCrashEndpointConfigured: Boolean = false,
     onSetThemeMode: (GungunThemeMode) -> Unit,
     onSetAccentPreset: (GungunAccentPreset) -> Unit,
+    onSetAppLanguage: (AppLanguage) -> Unit = {},
     onSetGlassIntensity: (Float) -> Unit,
     onSetReducedMotion: (Boolean) -> Unit,
     onSetDynamicAlbumTint: (Boolean) -> Unit,
     onSetGaplessPlayback: (Boolean) -> Unit,
+    onSetCrashReportingEnabled: (Boolean) -> Unit = {},
     onScanLibrary: () -> Unit,
     onClearHistory: () -> Unit,
     onOpenSmartShuffle: () -> Unit,
@@ -78,7 +84,7 @@ fun SettingsScreen(
     ) {
         item {
             Text(
-                text = "Settings",
+                text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.displayLarge,
                 color = palette.primaryText
             )
@@ -88,13 +94,18 @@ fun SettingsScreen(
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
-                    Text("Appearance", style = MaterialTheme.typography.titleMedium, color = palette.accent)
+                    Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleMedium, color = palette.accent)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(GungunSpacing.xs)
                     ) {
                         GungunThemeMode.entries.forEach { mode ->
                             val selected = settings.themeMode == mode
+                            val modeLabel = when (mode) {
+                                GungunThemeMode.SYSTEM -> stringResource(R.string.settings_theme_system)
+                                GungunThemeMode.DARK -> stringResource(R.string.settings_theme_dark)
+                                GungunThemeMode.LIGHT -> stringResource(R.string.settings_theme_light)
+                            }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -105,7 +116,7 @@ fun SettingsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = mode.name.lowercase().replaceFirstChar { it.uppercase() },
+                                    text = modeLabel,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (selected) palette.onAccent else palette.primaryText
                                 )
@@ -113,7 +124,37 @@ fun SettingsScreen(
                         }
                     }
 
-                    Text("Accent Color", style = MaterialTheme.typography.labelMedium, color = palette.secondaryText)
+                    Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.labelMedium, color = palette.secondaryText)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(GungunSpacing.xs)
+                    ) {
+                        AppLanguage.entries.forEach { lang ->
+                            val selected = settings.appLanguage == lang
+                            val langLabel = if (lang == AppLanguage.SYSTEM) {
+                                stringResource(R.string.settings_language_system)
+                            } else {
+                                lang.nativeLabel
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(GungunRadii.pill))
+                                    .background(if (selected) palette.accent else palette.surfaceGlassElevated)
+                                    .clickable { onSetAppLanguage(lang) }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = langLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) palette.onAccent else palette.primaryText
+                                )
+                            }
+                        }
+                    }
+
+                    Text(stringResource(R.string.settings_accent_color), style = MaterialTheme.typography.labelMedium, color = palette.secondaryText)
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(GungunSpacing.md),
@@ -150,8 +191,8 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingSwitchRow("Dynamic album tint", settings.dynamicAlbumTint, onSetDynamicAlbumTint)
-                    SettingSwitchRow("Reduced motion", settings.reducedMotion, onSetReducedMotion)
+                    SettingSwitchRow(stringResource(R.string.settings_dynamic_tint), settings.dynamicAlbumTint, onSetDynamicAlbumTint)
+                    SettingSwitchRow(stringResource(R.string.settings_reduced_motion), settings.reducedMotion, onSetReducedMotion)
                 }
             }
         }
@@ -165,7 +206,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Liquid Glass", style = MaterialTheme.typography.titleMedium, color = palette.accent)
+                        Text(stringResource(R.string.settings_liquid_glass), style = MaterialTheme.typography.titleMedium, color = palette.accent)
                         Text(
                             text = "${(settings.glassIntensity * 100).toInt()}%",
                             style = GungunMonoStyle,
@@ -173,7 +214,7 @@ fun SettingsScreen(
                         )
                     }
                     Text(
-                        text = "Control glass frost, border brightness, and ambient glow across Gungun.",
+                        text = stringResource(R.string.settings_liquid_glass_desc),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.secondaryText
                     )
@@ -192,9 +233,9 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(GungunSpacing.xs)
                     ) {
                         val presets = listOf(
-                            "Subtle" to 0.2f,
-                            "Balanced" to 0.55f,
-                            "Rich" to 0.95f
+                            stringResource(R.string.settings_glass_subtle) to 0.2f,
+                            stringResource(R.string.settings_glass_balanced) to 0.55f,
+                            stringResource(R.string.settings_glass_rich) to 0.95f
                         )
                         presets.forEach { (label, value) ->
                             val selected = kotlin.math.abs(settings.glassIntensity - value) < 0.12f
@@ -223,10 +264,13 @@ fun SettingsScreen(
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
-                    Text("Playback", style = MaterialTheme.typography.titleMedium, color = palette.accent)
-                    SettingSwitchRow("Gapless playback", settings.gaplessPlayback, onSetGaplessPlayback)
+                    Text(stringResource(R.string.settings_playback), style = MaterialTheme.typography.titleMedium, color = palette.accent)
+                    SettingSwitchRow(stringResource(R.string.settings_gapless), settings.gaplessPlayback, onSetGaplessPlayback)
                     GlassButton(
-                        text = "Configure Smart Shuffle (${settings.shuffleMode.name.lowercase().replaceFirstChar { it.uppercase() }})",
+                        text = stringResource(
+                            R.string.settings_configure_shuffle,
+                            settings.shuffleMode.name.lowercase().replaceFirstChar { it.uppercase() }
+                        ),
                         onClick = onOpenSmartShuffle,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -238,23 +282,23 @@ fun SettingsScreen(
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
-                    Text("Library & Storage", style = MaterialTheme.typography.titleMedium, color = palette.accent)
+                    Text(stringResource(R.string.settings_library_storage), style = MaterialTheme.typography.titleMedium, color = palette.accent)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Indexed local tracks", style = MaterialTheme.typography.bodyMedium, color = palette.secondaryText)
-                        Text("$trackCount tracks", style = GungunMonoStyle, color = palette.primaryText)
+                        Text(stringResource(R.string.settings_indexed_tracks), style = MaterialTheme.typography.bodyMedium, color = palette.secondaryText)
+                        Text(stringResource(R.string.label_tracks_count, trackCount), style = GungunMonoStyle, color = palette.primaryText)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Device audio size", style = MaterialTheme.typography.bodyMedium, color = palette.secondaryText)
+                        Text(stringResource(R.string.settings_device_audio_size), style = MaterialTheme.typography.bodyMedium, color = palette.secondaryText)
                         Text(formatBytes(totalSizeBytes), style = GungunMonoStyle, color = palette.primaryText)
                     }
                     GlassButton(
-                        text = "Rescan Device Music",
+                        text = stringResource(R.string.settings_rescan_music),
                         icon = Icons.Rounded.Refresh,
                         primary = true,
                         onClick = onScanLibrary,
@@ -268,14 +312,32 @@ fun SettingsScreen(
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
-                    Text("Privacy", style = MaterialTheme.typography.titleMedium, color = palette.accent)
+                    Text(stringResource(R.string.settings_privacy), style = MaterialTheme.typography.titleMedium, color = palette.accent)
                     Text(
-                        text = "No advertisements. No tracking SDKs. No forced account. All listening history stays locally in Room on your device.",
+                        text = stringResource(R.string.settings_privacy_desc),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.secondaryText
                     )
+                    SettingSwitchRow(
+                        label = stringResource(R.string.settings_crash_reporting),
+                        checked = settings.crashReportingEnabled,
+                        onCheckedChange = onSetCrashReportingEnabled
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_crash_reporting_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.secondaryText
+                    )
+                    Text(
+                        text = stringResource(
+                            if (isCrashEndpointConfigured) R.string.settings_crash_endpoint_ready
+                            else R.string.settings_crash_endpoint_missing
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isCrashEndpointConfigured) palette.success else palette.warning
+                    )
                     GlassButton(
-                        text = "Clear Listening History",
+                        text = stringResource(R.string.settings_clear_history),
                         icon = Icons.Rounded.DeleteOutline,
                         onClick = onClearHistory,
                         modifier = Modifier.fillMaxWidth()

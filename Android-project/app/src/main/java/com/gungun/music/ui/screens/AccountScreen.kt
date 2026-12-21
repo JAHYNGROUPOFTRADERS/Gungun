@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,7 +65,7 @@ fun AccountScreen(
     var draftAge by remember(settings.userAge) { mutableStateOf(settings.userAge) }
     var draftBio by remember(settings.userBio) { mutableStateOf(settings.userBio) }
 
-    val displayName = settings.userName.ifBlank { "Music Lover" }
+    val displayName = settings.userName.ifBlank { stringResource(R.string.account_default_name) }
     val initial = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "G"
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -95,14 +96,14 @@ fun AccountScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Account",
+                    text = stringResource(R.string.account_title),
                     style = MaterialTheme.typography.displayLarge,
                     color = palette.primaryText
                 )
                 if (!isEditing) {
                     GlassIconButton(
                         icon = Icons.Rounded.Edit,
-                        contentDescription = "Edit profile",
+                        contentDescription = stringResource(R.string.account_edit_profile),
                         onClick = {
                             draftName = settings.userName
                             draftAge = settings.userAge
@@ -143,7 +144,7 @@ fun AccountScreen(
                                 )
                                 if (settings.userAge.isNotBlank()) {
                                     Text(
-                                        text = "Age: ${settings.userAge}",
+                                        text = stringResource(R.string.account_age_value, settings.userAge),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = palette.secondaryText
                                     )
@@ -159,7 +160,7 @@ fun AccountScreen(
                             )
                         } else {
                             Text(
-                                text = "Tap the pencil icon to add your age and bio.",
+                                text = stringResource(R.string.account_empty_bio),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.secondaryText
                             )
@@ -168,14 +169,14 @@ fun AccountScreen(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
                         Text(
-                            text = "Edit Profile",
+                            text = stringResource(R.string.account_edit_profile_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = palette.accent
                         )
                         OutlinedTextField(
                             value = draftName,
                             onValueChange = { draftName = it },
-                            label = { Text("Name", color = palette.secondaryText) },
+                            label = { Text(stringResource(R.string.account_name_label), color = palette.secondaryText) },
                             singleLine = true,
                             shape = RoundedCornerShape(GungunRadii.md),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -187,7 +188,7 @@ fun AccountScreen(
                             onValueChange = { value ->
                                 draftAge = value.filter { it.isDigit() }.take(3)
                             },
-                            label = { Text("Age", color = palette.secondaryText) },
+                            label = { Text(stringResource(R.string.account_age_label), color = palette.secondaryText) },
                             singleLine = true,
                             shape = RoundedCornerShape(GungunRadii.md),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -197,8 +198,8 @@ fun AccountScreen(
                         OutlinedTextField(
                             value = draftBio,
                             onValueChange = { draftBio = it },
-                            label = { Text("Bio", color = palette.secondaryText) },
-                            placeholder = { Text("Write something about yourself…", color = palette.secondaryText) },
+                            label = { Text(stringResource(R.string.account_bio_label), color = palette.secondaryText) },
+                            placeholder = { Text(stringResource(R.string.account_bio_placeholder), color = palette.secondaryText) },
                             minLines = 2,
                             maxLines = 4,
                             shape = RoundedCornerShape(GungunRadii.md),
@@ -211,13 +212,13 @@ fun AccountScreen(
                             horizontalArrangement = Arrangement.spacedBy(GungunSpacing.xs)
                         ) {
                             GlassButton(
-                                text = "Cancel",
+                                text = stringResource(R.string.action_cancel),
                                 icon = Icons.Rounded.Close,
                                 onClick = { isEditing = false },
                                 modifier = Modifier.weight(1f)
                             )
                             GlassButton(
-                                text = "Save",
+                                text = stringResource(R.string.action_save),
                                 icon = Icons.Rounded.Check,
                                 primary = true,
                                 onClick = {
@@ -243,7 +244,7 @@ fun AccountScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_gungun_logo),
-                            contentDescription = "Gungun logo",
+                            contentDescription = stringResource(R.string.app_logo_desc),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(56.dp)
@@ -251,24 +252,24 @@ fun AccountScreen(
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Gungun",
+                                text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = palette.primaryText
                             )
                             Text(
-                                text = "Your Music. Your Mood. Your Rules.",
+                                text = stringResource(R.string.app_tagline),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.accent
                             )
                             Text(
-                                text = "Version 1.0.0",
+                                text = stringResource(R.string.app_version_label, "1.0.0"),
                                 style = GungunMonoStyle,
                                 color = palette.secondaryText
                             )
                         }
                     }
                     Text(
-                        text = "made by Yathartha and it's a gift to 28th april",
+                        text = stringResource(R.string.app_attribution),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.secondaryText
                     )

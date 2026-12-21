@@ -19,3 +19,11 @@ Sitch/
 Gungun/
 docs/REVERSE_ENGINEERING_REPORT.md
 /*.eapk
+
+# Signing credentials & keystores (never commit)
+Android-project/keystore.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx

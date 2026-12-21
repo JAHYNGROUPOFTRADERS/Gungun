@@ -1,3 +1,212 @@
 <resources>
     <string name="app_name">Gungun</string>
+    <string name="app_tagline">Your Music. Your Mood. Your Rules.</string>
+    <string name="app_logo_desc">Gungun logo</string>
+    <string name="app_version_label">Version %1$s</string>
+    <string name="app_attribution">made by Yathartha and it\'s a gift to 28th april</string>
+
+    <!-- Navigation Tabs -->
+    <string name="tab_explore">Explore</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_account">Account</string>
+
+    <!-- Common Actions & States -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_close">Close</string>
+    <string name="action_ok">OK</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_create">Create</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_add">Add</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_play_all">Play All</string>
+    <string name="action_shuffle">Shuffle</string>
+    <string name="action_download">Download</string>
+    <string name="action_play_next">Play next</string>
+    <string name="action_add_to_queue">Add to queue</string>
+    <string name="action_add_to_playlist">Add to \"%1$s\"</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_more_options">More options</string>
+    <string name="action_sign_in">Sign in</string>
+    <string name="action_sign_out_user">Sign out (%1$s)</string>
+    <string name="label_loading">Loading…</string>
+    <string name="label_searching">Searching…</string>
+    <string name="label_playing">Playing</string>
+    <string name="label_selected">Selected</string>
+    <string name="label_source_local">Local</string>
+    <string name="label_source_online">Online</string>
+    <string name="label_add_favorite">Add favorite</string>
+    <string name="label_remove_favorite">Remove favorite</string>
+    <string name="label_toggle_favorite">Toggle favorite</string>
+    <string name="label_move_up">Move up</string>
+    <string name="label_move_down">Move down</string>
+    <string name="label_next_track">Next track</string>
+    <string name="label_previous_track">Previous</string>
+    <string name="label_minimize_player">Minimize player</string>
+    <string name="label_open_queue">Open queue</string>
+    <string name="label_repeat_mode">Repeat mode</string>
+    <string name="label_tracks_count">%1$d tracks</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">Welcome to Gungun</string>
+    <string name="onboarding_name_label">Your name</string>
+    <string name="onboarding_name_placeholder">Enter your name</string>
+
+    <!-- Now Playing -->
+    <string name="now_playing_header">NOW PLAYING</string>
+    <string name="now_playing_nothing">Nothing playing</string>
+    <string name="now_playing_choose_song">Choose a song from your library</string>
+    <string name="now_playing_timer_pill">Timer %1$s</string>
+    <string name="now_playing_timer_on">Timer On</string>
+    <string name="now_playing_sleep">Sleep</string>
+    <string name="now_playing_sleep_off">Off</string>
+    <string name="now_playing_sleep_minutes">%1$d min</string>
+
+    <!-- Queue -->
+    <string name="queue_title">Queue</string>
+    <string name="queue_clear">Clear queue</string>
+    <string name="queue_smart_mode">Smart: %1$s</string>
+    <string name="queue_empty_title">Queue is empty</string>
+    <string name="queue_empty_message">Tap Add to queue or Play next on any song to build your up-next list.</string>
+    <string name="queue_up_next">UP NEXT</string>
+
+    <!-- Playlists -->
+    <string name="playlists_title">Playlists</string>
+    <string name="playlists_new">New Playlist</string>
+    <string name="playlists_new_cd">New playlist</string>
+    <string name="playlists_delete_cd">Delete playlist</string>
+    <string name="playlists_empty_title">No playlists yet</string>
+    <string name="playlists_empty_message">Create your first playlist to organize your favorite moods and albums.</string>
+    <string name="playlists_detail_empty_title">Playlist is empty</string>
+    <string name="playlists_detail_empty_message">Tap the menu icon on any song in Library or Search to add it here.</string>
+    <string name="playlists_name_label">Name</string>
+    <string name="playlists_desc_label">Description (optional)</string>
+    <string name="playlists_delete_title">Delete \"%1$s\"?</string>
+    <string name="playlists_delete_message">This removes the playlist only. Your audio files stay untouched.</string>
+    <string name="playlists_meta">%1$d tracks · %2$s</string>
+
+    <!-- Smart Shuffle -->
+    <string name="shuffle_title">Smart Shuffle</string>
+    <string name="shuffle_subtitle">100% on-device shuffle engine</string>
+    <string name="shuffle_mode_smart_title">Smart Shuffle</string>
+    <string name="shuffle_mode_smart_desc">Balances favorites, artist spacing, skip history, and recency using weighted randomization.</string>
+    <string name="shuffle_mode_pure_title">Pure Shuffle</string>
+    <string name="shuffle_mode_pure_desc">True Fisher–Yates random permutation across your queue without bias.</string>
+    <string name="shuffle_mode_discovery_title">Discovery Shuffle</string>
+    <string name="shuffle_mode_discovery_desc">Surfaces unplayed and low-play-count gems while keeping a touch of familiarity.</string>
+    <string name="shuffle_tuning_title">Tuning Signals</string>
+    <string name="shuffle_avoid_recent">Avoid recently played</string>
+    <string name="shuffle_hours_value">%1$dh</string>
+    <string name="shuffle_artist_spacing">Artist &amp; album spacing</string>
+    <string name="shuffle_favorite_boost">Boost favorite songs</string>
+    <string name="shuffle_skip_penalty">Down-rank skipped tracks</string>
+    <string name="shuffle_apply_queue">Apply to Current Queue</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_accent_color">Accent Color</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_dynamic_tint">Dynamic album tint</string>
+    <string name="settings_reduced_motion">Reduced motion</string>
+    <string name="settings_liquid_glass">Liquid Glass</string>
+    <string name="settings_liquid_glass_desc">Control glass frost, border brightness, and ambient glow across Gungun.</string>
+    <string name="settings_glass_subtle">Subtle</string>
+    <string name="settings_glass_balanced">Balanced</string>
+    <string name="settings_glass_rich">Rich</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_gapless">Gapless playback</string>
+    <string name="settings_configure_shuffle">Configure Smart Shuffle (%1$s)</string>
+    <string name="settings_library_storage">Library &amp; Storage</string>
+    <string name="settings_indexed_tracks">Indexed local tracks</string>
+    <string name="settings_device_audio_size">Device audio size</string>
+    <string name="settings_rescan_music">Rescan Device Music</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_desc">No advertisements. No tracking SDKs. No forced account. All listening history stays locally in Room on your device.</string>
+    <string name="settings_crash_reporting">Crash reporting (opt-in)</string>
+    <string name="settings_crash_reporting_desc">When enabled and configured, sends only redacted crash stack traces, app version, Android version, and device model. Never sends song titles, listening history, cookies, tokens, or personal files.</string>
+    <string name="settings_crash_endpoint_missing">Status: Endpoint not configured in this build — no reports will be sent.</string>
+    <string name="settings_crash_endpoint_ready">Status: Self-hosted HTTPS endpoint configured.</string>
+    <string name="settings_clear_history">Clear Listening History</string>
+
+    <!-- Account -->
+    <string name="account_title">Account</string>
+    <string name="account_default_name">Music Lover</string>
+    <string name="account_edit_profile">Edit profile</string>
+    <string name="account_edit_profile_title">Edit Profile</string>
+    <string name="account_age_value">Age: %1$s</string>
+    <string name="account_empty_bio">Tap the pencil icon to add your age and bio.</string>
+    <string name="account_name_label">Name</string>
+    <string name="account_age_label">Age</string>
+    <string name="account_bio_label">Bio</string>
+    <string name="account_bio_placeholder">Write something about yourself…</string>
+
+    <!-- Search -->
+    <string name="search_title">Search</string>
+    <string name="search_placeholder">Device songs &amp; online music</string>
+    <string name="search_recent_title">Recent Searches</string>
+    <string name="search_empty_offline_title">Downloads &amp; Offline Music</string>
+    <string name="search_empty_offline_message">Songs you download or store on your device appear here for instant offline listening.</string>
+    <string name="search_offline_header">Downloads &amp; Offline (%1$d)</string>
+    <string name="search_device_header">From Your Device (%1$d)</string>
+    <string name="search_online_header">Online</string>
+    <string name="search_no_online_source">No online source active. Add one from the 3-dots menu in Explore.</string>
+    <string name="search_no_online_results">No matching online tracks.</string>
+
+    <!-- Explore -->
+    <string name="explore_title">Explore</string>
+    <string name="explore_youtube_title">YouTube Music</string>
+    <string name="explore_chip_all">All</string>
+    <string name="explore_chip_library">Your Library</string>
+    <string name="explore_chip_trending">Trending</string>
+    <string name="explore_chip_history">History</string>
+    <string name="explore_manage_sources">Manage sources</string>
+    <string name="explore_add_source">Add source</string>
+    <string name="explore_music_sources">Music Sources</string>
+    <string name="explore_no_sources_dialog">No sources available yet. Tap Add to pick a package file.</string>
+    <string name="explore_sign_in_to">Sign in to %1$s</string>
+    <string name="explore_sign_in_dot">· Sign in</string>
+    <string name="explore_sign_in_issue">Sign-in issue</string>
+    <string name="explore_sign_in_not_ready">Sign-in is not ready yet. Please try again.</string>
+    <string name="explore_close_sign_in">Close sign in</string>
+    <string name="explore_returning_to_gungun">Returning to Gungun…</string>
+    <string name="explore_search_youtube">Search YouTube Music</string>
+    <string name="explore_search_jiosaavn">Search JioSaavn songs &amp; albums</string>
+    <string name="explore_search_unavailable">Search unavailable</string>
+    <string name="explore_no_tracks_found">No tracks found</string>
+    <string name="explore_no_results_for">No results for \"%1$s\".</string>
+    <string name="explore_results_count">Results (%1$d)</string>
+    <string name="explore_nothing_here_title">Nothing here yet</string>
+    <string name="explore_nothing_here_message">Open the 3-dots menu above to add a music source.</string>
+    <string name="explore_connect_youtube">Connect YouTube Music</string>
+    <string name="explore_connect_youtube_desc">See your playlists, liked mixes, and personalized picks.</string>
+    <string name="explore_your_playlists">Your Playlists</string>
+    <string name="explore_liked_saved">Liked &amp; Saved</string>
+    <string name="explore_recently_played">Recently Played</string>
+    <string name="explore_most_played">Most Played</string>
+    <string name="explore_loading_youtube">Loading YouTube Music…</string>
+    <string name="explore_loading_jiosaavn">Loading JioSaavn…</string>
+    <string name="explore_loading_tracks">Loading tracks…</string>
+    <string name="explore_could_not_load">Couldn\'t load music</string>
+    <string name="explore_no_picks_title">No picks yet</string>
+    <string name="explore_no_picks_message">Tap Refresh or search above to play music.</string>
+    <string name="explore_quick_picks">Quick Picks &amp; Trending</string>
+    <string name="explore_no_tracks_loaded">No tracks loaded</string>
+    <string name="explore_no_playable_items">This playlist returned no playable items.</string>
+    <string name="explore_featured_spotlight">Featured Spotlight</string>
+    <string name="explore_trending_songs">Trending Songs</string>
+    <string name="explore_no_tracks_yet_title">No tracks yet</string>
+    <string name="explore_no_tracks_yet_message">Tap Refresh above to reload trending music.</string>
 </resources>

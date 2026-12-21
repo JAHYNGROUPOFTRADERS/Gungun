@@ -33,8 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gungun.music.R
 import com.gungun.music.domain.model.PlaybackState
 import com.gungun.music.ui.components.AlbumArtwork
 import com.gungun.music.ui.components.EmptyState
@@ -74,16 +76,16 @@ fun QueueScreen(
             ) {
                 GlassIconButton(
                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.action_back),
                     onClick = onBack
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Queue", style = MaterialTheme.typography.titleLarge, color = palette.primaryText)
-                    Text("${playback.queue.size} tracks", style = GungunMonoStyle, color = palette.secondaryText)
+                    Text(stringResource(R.string.queue_title), style = MaterialTheme.typography.titleLarge, color = palette.primaryText)
+                    Text(stringResource(R.string.label_tracks_count, playback.queue.size), style = GungunMonoStyle, color = palette.secondaryText)
                 }
                 GlassIconButton(
                     icon = Icons.Rounded.DeleteSweep,
-                    contentDescription = "Clear queue",
+                    contentDescription = stringResource(R.string.queue_clear),
                     onClick = onClearQueue
                 )
             }
@@ -95,14 +97,14 @@ fun QueueScreen(
                 horizontalArrangement = Arrangement.spacedBy(GungunSpacing.sm)
             ) {
                 GlassButton(
-                    text = "Smart: ${playback.shuffleMode.name.lowercase().replaceFirstChar { it.uppercase() }}",
+                    text = stringResource(R.string.queue_smart_mode, playback.shuffleMode.name.lowercase().replaceFirstChar { it.uppercase() }),
                     icon = Icons.Rounded.AutoAwesome,
                     onClick = onOpenSmartShuffle,
                     primary = true,
                     modifier = Modifier.weight(1f)
                 )
                 GlassButton(
-                    text = "Shuffle",
+                    text = stringResource(R.string.action_shuffle),
                     icon = Icons.Rounded.Shuffle,
                     onClick = onShuffleQueue
                 )
@@ -111,8 +113,8 @@ fun QueueScreen(
             if (playback.queue.isEmpty()) {
                 EmptyState(
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                    title = "Queue is empty",
-                    message = "Tap Add to queue or Play next on any song to build your up-next list.",
+                    title = stringResource(R.string.queue_empty_title),
+                    message = stringResource(R.string.queue_empty_message),
                     modifier = Modifier.weight(1f)
                 )
             } else {
@@ -144,7 +146,7 @@ fun QueueScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     if (isCurrent || isUpNext) {
                                         Text(
-                                            text = if (isCurrent) "NOW PLAYING" else "UP NEXT",
+                                            text = stringResource(if (isCurrent) R.string.now_playing_header else R.string.queue_up_next),
                                             style = GungunMonoStyle,
                                             color = if (isCurrent) palette.accent else palette.secondaryText,
                                             modifier = Modifier
@@ -178,7 +180,7 @@ fun QueueScreen(
                                     ) {
                                         Icon(
                                             Icons.Rounded.VerticalAlignTop,
-                                            contentDescription = "Play next",
+                                            contentDescription = stringResource(R.string.action_play_next),
                                             tint = palette.accent,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -189,7 +191,7 @@ fun QueueScreen(
                                         onClick = { onMoveItem(index, index - 1) },
                                         modifier = Modifier.size(32.dp)
                                     ) {
-                                        Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up", tint = palette.secondaryText, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Rounded.ArrowUpward, contentDescription = stringResource(R.string.label_move_up), tint = palette.secondaryText, modifier = Modifier.size(18.dp))
                                     }
                                 }
                                 if (index < playback.queue.lastIndex) {
@@ -197,14 +199,14 @@ fun QueueScreen(
                                         onClick = { onMoveItem(index, index + 1) },
                                         modifier = Modifier.size(32.dp)
                                     ) {
-                                        Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down", tint = palette.secondaryText, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Rounded.ArrowDownward, contentDescription = stringResource(R.string.label_move_down), tint = palette.secondaryText, modifier = Modifier.size(18.dp))
                                     }
                                 }
                                 IconButton(
                                     onClick = { onRemoveItem(index) },
                                     modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Remove", tint = palette.secondaryText, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_remove), tint = palette.secondaryText, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }

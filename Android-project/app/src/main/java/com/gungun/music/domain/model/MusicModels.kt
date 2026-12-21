@@ -1,5 +1,6 @@
 package com.gungun.music.domain.model
 
+import com.gungun.music.ui.localization.AppLanguage
 import com.gungun.music.ui.theme.GungunAccentPreset
 import com.gungun.music.ui.theme.GungunThemeMode
 
@@ -135,7 +136,9 @@ data class AppSettings(
     val userAge: String = "",
     val userBio: String = "",
     val onboardingCompleted: Boolean = false,
-    val activeSourceId: String = "saavn_music"
+    val activeSourceId: String = "saavn_music",
+    val crashReportingEnabled: Boolean = false,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM
 )
 
 data class ResolvedStream(
