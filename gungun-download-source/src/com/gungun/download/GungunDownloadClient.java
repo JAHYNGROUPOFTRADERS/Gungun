@@ -1,5 +1,6 @@
 package com.gungun.download;
 
+import android.util.Log;
 import dev.brahmkshatriya.echo.common.clients.DownloadClient;
 import dev.brahmkshatriya.echo.common.models.DownloadContext;
 import dev.brahmkshatriya.echo.common.models.EchoMediaItem;
@@ -24,21 +25,26 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
  * Lightweight DownloadClient implementation for Gungun.
- * Downloads direct HTTP audio streams without native FFmpeg dependencies.
+ * Downloads direct HTTP audio streams with Range support and 403 fallback headers,
+ * without native FFmpeg dependencies.
  */
 public final class GungunDownloadClient implements DownloadClient {
 
+    private static final String TAG = "GungunDownload";
     private static final int CONNECT_TIMEOUT_MS = 15_000;
     private static final int READ_TIMEOUT_MS = 60_000;
     private static final int MAX_REDIRECTS = 5;
     private static final int BUFFER_SIZE = 32 * 1024;
-    private static final String DEFAULT_USER_AGENT = "GungunMusic/1.0 (Android)";
+    private static final long CHUNK_SIZE_BYTES = 1024L * 1024L; // 1 MB chunks for Range downloads
+    private static final String CHROME_UA =
+            "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 
     private Settings settings;
 
@@ -143,7 +149,7 @@ public final class GungunDownloadClient implements DownloadClient {
             throw new IllegalArgumentException("Missing download URL.");
         }
         try {
-            return downloadHttp(progress, request);
+            return downloadWithFallbacks(progress, request);
         } catch (IOException e) {
             throw new RuntimeException(e.getMessage() != null ? e.getMessage() : "HTTP download failed", e);
         }
@@ -172,31 +178,176 @@ public final class GungunDownloadClient implements DownloadClient {
         return file;
     }
 
-    private File downloadHttp(MutableStateFlow<Progress> progress, NetworkRequest request) throws IOException {
-        String currentUrl = request.getUrl();
-        Map<String, String> headers = request.getHeaders();
-        HttpURLConnection conn = null;
+    private File downloadWithFallbacks(MutableStateFlow<Progress> progress, NetworkRequest request) throws IOException {
+        String url = request.getUrl();
+        boolean isGoogleVideo = isGoogleVideoUrl(url);
+        Map<String, String> originalHeaders = copyHeaders(request.getHeaders());
 
+        logD("Starting download host=" + safeHost(url)
+                + " isGoogleVideo=" + isGoogleVideo
+                + " headerKeys=" + originalHeaders.keySet());
+
+        List<Map<String, String>> attempts = new ArrayList<>();
+        // Attempt 1: original headers (+ Accept/Identity + default UA if missing)
+        attempts.add(buildHeaders(originalHeaders, null, false));
+        // Attempt 2: with YouTube Music Referer/Origin + Chrome UA (common fix for 403 on googlevideo)
+        if (isGoogleVideo) {
+            attempts.add(buildHeaders(originalHeaders, CHROME_UA, true));
+            // Attempt 3: clean headers with only Chrome UA (avoids mismatched source headers triggering 403)
+            attempts.add(buildHeaders(Collections.emptyMap(), CHROME_UA, false));
+        } else {
+            attempts.add(buildHeaders(Collections.emptyMap(), CHROME_UA, false));
+        }
+
+        IOException lastError = null;
+        for (int i = 0; i < attempts.size(); i++) {
+            Map<String, String> hdrs = attempts.get(i);
+            boolean useRange = isGoogleVideo;
+            try {
+                logD("Attempt #" + (i + 1) + " range=" + useRange + " keys=" + hdrs.keySet());
+                return downloadSingleAttempt(progress, url, hdrs, useRange);
+            } catch (HttpStatusException e) {
+                lastError = e;
+                logW("Attempt #" + (i + 1) + " failed HTTP " + e.statusCode + ": " + e.getMessage());
+                if (e.statusCode != 403 && e.statusCode != 401 && e.statusCode != 416) {
+                    throw e;
+                }
+            } catch (IOException e) {
+                lastError = e;
+                logW("Attempt #" + (i + 1) + " IO error: " + e.getMessage());
+                if (i == attempts.size() - 1) throw e;
+            }
+        }
+        throw lastError != null ? lastError : new IOException("Download failed.");
+    }
+
+    private File downloadSingleAttempt(
+            MutableStateFlow<Progress> progress,
+            String initialUrl,
+            Map<String, String> headers,
+            boolean useChunkedRange
+    ) throws IOException {
+        if (!useChunkedRange) {
+            return downloadStream(progress, initialUrl, headers, null);
+        }
+
+        // First probe chunk: bytes=0-(CHUNK_SIZE-1)
+        String firstRange = "bytes=0-" + (CHUNK_SIZE_BYTES - 1);
+        HttpURLConnection conn = openFollowingRedirects(initialUrl, headers, firstRange);
+        int code = conn.getResponseCode();
+        String finalUrl = conn.getURL().toString();
+        if (code < 200 || code >= 300) {
+            String msg = conn.getResponseMessage();
+            conn.disconnect();
+            throw new HttpStatusException(code, "Download failed: HTTP " + code + (msg != null ? " " + msg : ""));
+        }
+
+        String contentType = conn.getContentType();
+        String ext = guessExtension(contentType, finalUrl);
+        long totalLength = parseTotalLength(conn, code);
+        File outFile = File.createTempFile("gungun_dl_", "." + ext);
+        long startMs = System.currentTimeMillis();
+        long downloaded = 0L;
+
+        try (OutputStream out = new BufferedOutputStream(new FileOutputStream(outFile), BUFFER_SIZE)) {
+            downloaded += copyAndClose(conn, out, progress, totalLength, downloaded, startMs);
+
+            // If server returned 206 Partial Content and we know total length, fetch remaining chunks
+            if (code == HttpURLConnection.HTTP_PARTIAL && totalLength > 0L && downloaded < totalLength) {
+                while (downloaded < totalLength) {
+                    long end = Math.min(totalLength - 1, downloaded + CHUNK_SIZE_BYTES - 1);
+                    String range = "bytes=" + downloaded + "-" + end;
+                    HttpURLConnection nextConn = openFollowingRedirects(finalUrl, headers, range);
+                    int nextCode = nextConn.getResponseCode();
+                    if (nextCode != HttpURLConnection.HTTP_PARTIAL && nextCode != HttpURLConnection.HTTP_OK) {
+                        String msg = nextConn.getResponseMessage();
+                        nextConn.disconnect();
+                        throw new HttpStatusException(nextCode, "Download failed at " + downloaded + ": HTTP " + nextCode + (msg != null ? " " + msg : ""));
+                    }
+                    long chunkBytes = copyAndClose(nextConn, out, progress, totalLength, downloaded, startMs);
+                    if (chunkBytes <= 0L) break;
+                    downloaded += chunkBytes;
+                }
+            }
+            out.flush();
+        } catch (IOException e) {
+            outFile.delete();
+            throw e;
+        }
+
+        if (downloaded <= 0L || !outFile.isFile() || outFile.length() == 0L) {
+            outFile.delete();
+            throw new IOException("Downloaded file was empty.");
+        }
+        if (progress != null) {
+            long elapsedSec = Math.max(1L, (System.currentTimeMillis() - startMs) / 1000L);
+            progress.setValue(new Progress(downloaded, 100L, downloaded / elapsedSec));
+        }
+        logD("Download complete file=" + outFile.getName() + " bytes=" + downloaded);
+        return outFile;
+    }
+
+    private File downloadStream(
+            MutableStateFlow<Progress> progress,
+            String initialUrl,
+            Map<String, String> headers,
+            String rangeHeader
+    ) throws IOException {
+        HttpURLConnection conn = openFollowingRedirects(initialUrl, headers, rangeHeader);
+        int code = conn.getResponseCode();
+        String finalUrl = conn.getURL().toString();
+        if (code < 200 || code >= 300) {
+            String msg = conn.getResponseMessage();
+            conn.disconnect();
+            throw new HttpStatusException(code, "Download failed: HTTP " + code + (msg != null ? " " + msg : ""));
+        }
+
+        String contentType = conn.getContentType();
+        String ext = guessExtension(contentType, finalUrl);
+        long contentLength = conn.getContentLengthLong();
+        File outFile = File.createTempFile("gungun_dl_", "." + ext);
+        long startMs = System.currentTimeMillis();
+        long downloaded;
+
+        try (OutputStream out = new BufferedOutputStream(new FileOutputStream(outFile), BUFFER_SIZE)) {
+            downloaded = copyAndClose(conn, out, progress, contentLength, 0L, startMs);
+            out.flush();
+        } catch (IOException e) {
+            outFile.delete();
+            throw e;
+        }
+
+        if (downloaded <= 0L || !outFile.isFile() || outFile.length() == 0L) {
+            outFile.delete();
+            throw new IOException("Downloaded file was empty.");
+        }
+        if (progress != null) {
+            long elapsedSec = Math.max(1L, (System.currentTimeMillis() - startMs) / 1000L);
+            progress.setValue(new Progress(downloaded, 100L, downloaded / elapsedSec));
+        }
+        logD("Download complete file=" + outFile.getName() + " bytes=" + downloaded);
+        return outFile;
+    }
+
+    private HttpURLConnection openFollowingRedirects(
+            String initialUrl,
+            Map<String, String> headers,
+            String rangeHeader
+    ) throws IOException {
+        String currentUrl = initialUrl;
         for (int redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount++) {
             URL url = new URL(currentUrl);
-            conn = (HttpURLConnection) url.openConnection();
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.setRequestMethod("GET");
 
-            boolean hasUserAgent = false;
-            if (headers != null) {
-                for (Map.Entry<String, String> entry : headers.entrySet()) {
-                    String k = entry.getKey();
-                    String v = entry.getValue();
-                    if (k == null || v == null) continue;
-                    if (k.equalsIgnoreCase("User-Agent")) hasUserAgent = true;
-                    conn.setRequestProperty(k, v);
-                }
+            for (Map.Entry<String, String> entry : headers.entrySet()) {
+                conn.setRequestProperty(entry.getKey(), entry.getValue());
             }
-            if (!hasUserAgent) {
-                conn.setRequestProperty("User-Agent", DEFAULT_USER_AGENT);
+            if (rangeHeader != null && !rangeHeader.isEmpty()) {
+                conn.setRequestProperty("Range", rangeHeader);
             }
 
             int code = conn.getResponseCode();
@@ -213,58 +364,148 @@ public final class GungunDownloadClient implements DownloadClient {
                 currentUrl = new URL(url, location).toString();
                 continue;
             }
+            return conn;
+        }
+        throw new IOException("Too many redirects while downloading audio.");
+    }
 
-            if (code < 200 || code >= 300) {
-                String msg = conn.getResponseMessage();
-                conn.disconnect();
-                throw new IOException("Download failed: HTTP " + code + (msg != null ? " " + msg : ""));
+    private long copyAndClose(
+            HttpURLConnection conn,
+            OutputStream out,
+            MutableStateFlow<Progress> progress,
+            long totalLength,
+            long alreadyDownloaded,
+            long startMs
+    ) throws IOException {
+        long written = 0L;
+        long lastEmitMs = 0L;
+        byte[] buffer = new byte[BUFFER_SIZE];
+        try (InputStream in = new BufferedInputStream(conn.getInputStream(), BUFFER_SIZE)) {
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+                written += read;
+                long now = System.currentTimeMillis();
+                if (progress != null && now - lastEmitMs >= 200L) {
+                    long currentTotal = alreadyDownloaded + written;
+                    long elapsedSec = Math.max(1L, (now - startMs) / 1000L);
+                    long pct = totalLength > 0L ? Math.min(100L, (currentTotal * 100L) / totalLength) : 0L;
+                    progress.setValue(new Progress(totalLength, pct, currentTotal / elapsedSec));
+                    lastEmitMs = now;
+                }
             }
+        } finally {
+            conn.disconnect();
+        }
+        return written;
+    }
 
-            String contentType = conn.getContentType();
-            String ext = guessExtension(contentType, currentUrl);
-            long contentLength = conn.getContentLengthLong();
-            File outFile = File.createTempFile("gungun_dl_", "." + ext);
-
-            long downloaded = 0L;
-            long startMs = System.currentTimeMillis();
-            long lastEmitMs = 0L;
-            byte[] buffer = new byte[BUFFER_SIZE];
-
-            try (InputStream in = new BufferedInputStream(conn.getInputStream(), BUFFER_SIZE);
-                 OutputStream out = new BufferedOutputStream(new FileOutputStream(outFile), BUFFER_SIZE)) {
-                int read;
-                while ((read = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, read);
-                    downloaded += read;
-                    long now = System.currentTimeMillis();
-                    if (progress != null && (now - lastEmitMs >= 200L || read == 0)) {
-                        long elapsedSec = Math.max(1L, (now - startMs) / 1000L);
-                        long speed = downloaded / elapsedSec;
-                        long pct = contentLength > 0L ? (downloaded * 100L) / contentLength : 0L;
-                        progress.setValue(new Progress(contentLength, pct, speed));
-                        lastEmitMs = now;
+    private static long parseTotalLength(HttpURLConnection conn, int code) {
+        if (code == HttpURLConnection.HTTP_PARTIAL) {
+            String cr = conn.getHeaderField("Content-Range");
+            if (cr != null) {
+                int slash = cr.lastIndexOf('/');
+                if (slash >= 0 && slash + 1 < cr.length()) {
+                    String totalStr = cr.substring(slash + 1).trim();
+                    if (!"*".equals(totalStr)) {
+                        try {
+                            return Long.parseLong(totalStr);
+                        } catch (NumberFormatException ignored) {
+                        }
                     }
                 }
-                out.flush();
-            } catch (IOException e) {
-                outFile.delete();
-                throw e;
-            } finally {
-                conn.disconnect();
             }
-
-            if (downloaded <= 0L || !outFile.isFile() || outFile.length() == 0L) {
-                outFile.delete();
-                throw new IOException("Downloaded file was empty.");
-            }
-            if (progress != null) {
-                long elapsedSec = Math.max(1L, (System.currentTimeMillis() - startMs) / 1000L);
-                progress.setValue(new Progress(downloaded, 100L, downloaded / elapsedSec));
-            }
-            return outFile;
         }
-        if (conn != null) conn.disconnect();
-        throw new IOException("Too many redirects while downloading audio.");
+        return conn.getContentLengthLong();
+    }
+
+    private static Map<String, String> copyHeaders(Map<String, String> src) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (src == null) return out;
+        for (Map.Entry<String, String> e : src.entrySet()) {
+            if (e.getKey() != null && e.getValue() != null) {
+                out.put(e.getKey(), e.getValue());
+            }
+        }
+        return out;
+    }
+
+    private static Map<String, String> buildHeaders(
+            Map<String, String> base,
+            String overrideUserAgent,
+            boolean addYtOriginReferer
+    ) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : base.entrySet()) {
+            String k = e.getKey();
+            if (overrideUserAgent != null && k.equalsIgnoreCase("User-Agent")) continue;
+            if (k.equalsIgnoreCase("Range")) continue;
+            out.put(k, e.getValue());
+        }
+        if (overrideUserAgent != null) {
+            out.put("User-Agent", overrideUserAgent);
+        } else if (!containsHeaderIgnoreCase(out, "User-Agent")) {
+            out.put("User-Agent", CHROME_UA);
+        }
+        if (!containsHeaderIgnoreCase(out, "Accept")) {
+            out.put("Accept", "*/*");
+        }
+        if (!containsHeaderIgnoreCase(out, "Accept-Encoding")) {
+            out.put("Accept-Encoding", "identity");
+        }
+        if (addYtOriginReferer) {
+            if (!containsHeaderIgnoreCase(out, "Origin")) {
+                out.put("Origin", "https://music.youtube.com");
+            }
+            if (!containsHeaderIgnoreCase(out, "Referer")) {
+                out.put("Referer", "https://music.youtube.com/");
+            }
+        }
+        return out;
+    }
+
+    private static boolean containsHeaderIgnoreCase(Map<String, String> map, String name) {
+        for (String key : map.keySet()) {
+            if (key.equalsIgnoreCase(name)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isGoogleVideoUrl(String url) {
+        if (url == null) return false;
+        String lower = url.toLowerCase(Locale.US);
+        return lower.contains("googlevideo.com") || lower.contains("youtube.com");
+    }
+
+    private static String safeHost(String url) {
+        try {
+            return new URL(url).getHost();
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
+    private static void logD(String msg) {
+        try {
+            Log.d(TAG, msg);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void logW(String msg) {
+        try {
+            Log.w(TAG, msg);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static final class HttpStatusException extends IOException {
+        final int statusCode;
+
+        HttpStatusException(int statusCode, String message) {
+            super(message);
+            this.statusCode = statusCode;
+        }
     }
 
     static String guessExtension(String contentType, String url) {
