@@ -55,6 +55,7 @@ class GungunPlayerManager(
     private var originalQueue: List<Track> = emptyList()
     private val trackById = HashMap<String, Track>()
     private var lastRecordedPlayTrackId: String? = null
+    private var lastRetriedOnlineTrackId: String? = null
 
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -109,8 +110,27 @@ class GungunPlayerManager(
 
         override fun onPlayerError(error: PlaybackException) {
             val cur = _state.value.currentTrack
+            val cause = error.cause
+            val httpCode = (cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+            Log.e(
+                "GungunPlayer",
+                "Playback error code=${error.errorCodeName} http=$httpCode track=\"${cur?.title}\" ext=${cur?.extensionId} msg=${error.message}",
+                error
+            )
+            // On online stream error (e.g., expired YouTube URL / 403), clear cache and retry once with a fresh resolve
+            if (cur?.isOnline == true && cur.id != lastRetriedOnlineTrackId && streamingResolver != null) {
+                lastRetriedOnlineTrackId = cur.id
+                (streamingResolver as? com.gungun.music.data.extension.ExtensionManager)?.invalidateStreamCache(cur)
+                Log.w("GungunPlayer", "Retrying online track \"${cur.title}\" with fresh stream URL...")
+                playQueueIndex(_state.value.currentIndex)
+                return
+            }
             val msg = if (cur?.isOnline == true) {
-                "Online stream error. Check your internet connection or try again."
+                if (httpCode != null) {
+                    "Stream error (HTTP $httpCode). Please try again."
+                } else {
+                    "Online stream error (${error.errorCodeName}). Check your internet connection or try again."
+                }
             } else {
                 "Unable to play this track. File may be moved or unsupported."
             }

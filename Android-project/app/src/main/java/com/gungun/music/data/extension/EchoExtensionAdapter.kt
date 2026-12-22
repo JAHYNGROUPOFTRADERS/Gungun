@@ -82,9 +82,16 @@ class EchoExtensionAdapter(
 
     override fun onDetach() {
         echoTrackCache.clear()
+        resolvedStreamCache.clear()
         echoPlaylistCache.clear()
         echoAlbumCache.clear()
         initialized = false
+    }
+
+    /** Clears any cached stream URL for [trackId] so the next resolve fetches a fresh URL. */
+    fun invalidateStreamCache(trackId: String) {
+        resolvedStreamCache.remove(trackId)
+        echoTrackCache.remove(trackId)
     }
 
     fun getWebViewLoginRequest(): WebViewRequest<List<User>>? {
@@ -240,11 +247,15 @@ class EchoExtensionAdapter(
                 if (media is Streamable.Media.Server) {
                     val bestHttp = media.sources
                         .filterIsInstance<Streamable.Source.Http>()
-                        .filter { !it.isVideo }
-                        .sortedByDescending { it.quality }
-                        .firstOrNull {
+                        .filter { !it.isVideo && !it.isLive }
+                        .filter {
                             it.request.url.startsWith("https://") || it.request.url.startsWith("http://")
                         }
+                        .sortedWith(
+                            compareByDescending<Streamable.Source.Http> { isPreferredM4a(it) }
+                                .thenByDescending { it.quality }
+                        )
+                        .firstOrNull()
                     if (bestHttp != null) {
                         val resolved = ResolvedStream(
                             url = bestHttp.request.url,
@@ -382,6 +393,18 @@ class EchoExtensionAdapter(
             }
         }
         return shelves
+    }
+
+    private fun isPreferredM4a(source: Streamable.Source.Http): Boolean {
+        val url = source.request.url.lowercase()
+        val title = source.title?.lowercase().orEmpty()
+        if (title.contains("m4a") || title.contains("mp4") || title.contains("aac")) return true
+        if (url.contains("mime=audio%2fmp4") || url.contains("mime=audio/mp4")) return true
+        if (url.contains("itag=140") || url.contains("itag=141") || url.contains("itag=139") ||
+            url.contains("itag=256") || url.contains("itag=258")
+        ) return true
+        val cleanPath = url.substringBefore('?')
+        return cleanPath.endsWith(".m4a") || cleanPath.endsWith(".mp4") || cleanPath.endsWith(".aac")
     }
 
     private fun ImageHolder?.toUrlOrNull(): String? = when (this) {

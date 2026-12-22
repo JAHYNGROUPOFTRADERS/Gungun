@@ -120,6 +120,7 @@ fun EchoWebViewLoginDialog(
                             onSuccess(chosen)
                         } else {
                             inFlight = false
+                            completingSignIn = false
                         }
                     }.onFailure { err ->
                         inFlight = false
@@ -142,6 +143,7 @@ fun EchoWebViewLoginDialog(
                             onSuccess(chosen)
                         } else {
                             inFlight = false
+                            completingSignIn = false
                         }
                     }.onFailure { err ->
                         inFlight = false

@@ -517,6 +517,13 @@ class ExtensionManager(
         return if (extracted) outDir.absolutePath else null
     }
 
+    fun invalidateStreamCache(track: Track) {
+        val extId = track.extensionId ?: return
+        val adapter = loaded[extId] as? EchoExtensionAdapter ?: return
+        val originalId = track.externalId ?: track.id.removePrefix(idPrefix(extId))
+        adapter.invalidateStreamCache(originalId)
+    }
+
     override suspend fun resolveStreamUrl(track: Track): OnlineResult<String> {
         return when (val res = resolveStream(track)) {
             is OnlineResult.Success -> OnlineResult.Success(res.data.url)

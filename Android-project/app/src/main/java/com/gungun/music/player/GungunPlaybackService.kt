@@ -21,15 +21,39 @@ import java.util.concurrent.ConcurrentHashMap
 class GungunPlaybackService : MediaSessionService() {
 
     companion object {
+        private const val CHROME_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
         private val streamHeaders = ConcurrentHashMap<String, Map<String, String>>()
 
         fun putStreamHeaders(url: String, headers: Map<String, String>) {
-            if (headers.isEmpty()) return
             // Keep map bounded so memory stays lean across long listening sessions
             if (streamHeaders.size > 64) {
                 streamHeaders.clear()
             }
-            streamHeaders[url] = headers
+            val normalized = LinkedHashMap<String, String>()
+            headers.forEach { (k, v) ->
+                if (k.isNotBlank() && v.isNotBlank()) {
+                    normalized[k] = v
+                }
+            }
+            val lowerUrl = url.lowercase()
+            if (lowerUrl.contains("googlevideo.com") || lowerUrl.contains("youtube.com")) {
+                if (normalized.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+                    normalized["User-Agent"] = CHROME_USER_AGENT
+                }
+                if (normalized.keys.none { it.equals("Origin", ignoreCase = true) }) {
+                    normalized["Origin"] = "https://music.youtube.com"
+                }
+                if (normalized.keys.none { it.equals("Referer", ignoreCase = true) }) {
+                    normalized["Referer"] = "https://music.youtube.com/"
+                }
+                if (normalized.keys.none { it.equals("Accept", ignoreCase = true) }) {
+                    normalized["Accept"] = "*/*"
+                }
+            }
+            if (normalized.isNotEmpty()) {
+                streamHeaders[url] = normalized
+            }
         }
     }
 
@@ -43,20 +67,30 @@ class GungunPlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        // Fast timeouts + per-stream headers so online sources start quickly without hanging
+        // Browser-compatible UA + per-stream headers so YouTube/CDN sources don't reject with HTTP 403
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("GungunMusic/1.0")
-            .setConnectTimeoutMs(6_000)
-            .setReadTimeoutMs(10_000)
+            .setUserAgent(CHROME_USER_AGENT)
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(20_000)
             .setAllowCrossProtocolRedirects(true)
 
         val baseDataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
         val resolvingDataSourceFactory = ResolvingDataSource.Factory(baseDataSourceFactory) { dataSpec: DataSpec ->
-            val headers = streamHeaders[dataSpec.uri.toString()]
-            if (headers.isNullOrEmpty()) {
-                dataSpec
-            } else {
+            val uriStr = dataSpec.uri.toString()
+            val headers = streamHeaders[uriStr]
+            if (!headers.isNullOrEmpty()) {
                 dataSpec.withRequestHeaders(headers)
+            } else if (uriStr.contains("googlevideo.com", ignoreCase = true)) {
+                dataSpec.withRequestHeaders(
+                    mapOf(
+                        "User-Agent" to CHROME_USER_AGENT,
+                        "Origin" to "https://music.youtube.com",
+                        "Referer" to "https://music.youtube.com/",
+                        "Accept" to "*/*"
+                    )
+                )
+            } else {
+                dataSpec
             }
         }
         val mediaSourceFactory = DefaultMediaSourceFactory(resolvingDataSourceFactory)
