@@ -2,6 +2,7 @@ package com.gungun.music.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -69,40 +72,62 @@ fun GungunBackground(
 ) {
     val palette = GungunTheme.palette
     val glass = GungunTheme.glassIntensity
-    val baseAlpha = if (palette.isDark) 0.10f + 0.18f * glass else 0.06f + 0.14f * glass
-    val primaryGlow = (ambientTint ?: palette.accent).copy(alpha = baseAlpha)
-    val secondaryGlow = palette.accentContainer.copy(alpha = baseAlpha * 0.75f)
+    val orbAlpha = if (palette.isDark) 0.16f + 0.24f * glass else 0.26f + 0.30f * glass
+    val primaryOrb = (ambientTint ?: palette.orbPrimary).copy(alpha = orbAlpha)
+    val secondaryOrb = palette.orbSecondary.copy(alpha = orbAlpha * 0.85f)
+    val tertiaryOrb = palette.orbTertiary.copy(alpha = orbAlpha * 0.65f)
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
+                Brush.linearGradient(
                     colors = listOf(
                         palette.backgroundSecondary,
                         palette.background,
-                        palette.background
+                        palette.backgroundSecondary.copy(alpha = 0.92f)
                     )
                 )
             )
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(primaryGlow, Color.Transparent),
-                    radius = 950f
-                )
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(primaryOrb, Color.Transparent),
+                    center = Offset(w * 0.18f, h * 0.14f),
+                    radius = w * 0.92f
+                ),
+                radius = w * 0.92f,
+                center = Offset(w * 0.18f, h * 0.14f)
             )
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color.Transparent, secondaryGlow, Color.Transparent)
-                )
-            ),
-        content = content
-    )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(secondaryOrb, Color.Transparent),
+                    center = Offset(w * 0.92f, h * 0.42f),
+                    radius = w * 0.88f
+                ),
+                radius = w * 0.88f,
+                center = Offset(w * 0.92f, h * 0.42f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(tertiaryOrb, Color.Transparent),
+                    center = Offset(w * 0.24f, h * 0.84f),
+                    radius = w * 0.85f
+                ),
+                radius = w * 0.85f,
+                center = Offset(w * 0.24f, h * 0.84f)
+            )
+        }
+        content()
+    }
 }
 
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(GungunRadii.md),
+    shape: Shape = RoundedCornerShape(GungunRadii.lg),
     elevated: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(GungunSpacing.md),
     onClick: (() -> Unit)? = null,
@@ -115,35 +140,49 @@ fun GlassCard(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (onClick != null && pressed && !reducedMotion) 0.97f else 1f,
-        animationSpec = tween(durationMillis = 110),
+        animationSpec = tween(durationMillis = 120),
         label = "glassCardScale"
     )
     val topSheen = if (palette.isDark) {
-        Color.White.copy(alpha = 0.06f + 0.14f * glass)
+        Color.White.copy(alpha = (if (elevated) 0.14f else 0.08f) + 0.12f * glass)
     } else {
-        Color.White.copy(alpha = 0.72f + 0.25f * glass)
+        Color.White.copy(alpha = (if (elevated) 0.62f else 0.44f) + 0.28f * glass)
     }
     val bottomFill = if (elevated) palette.surfaceGlassElevated else palette.surfaceGlass
-    val borderBrush = Brush.verticalGradient(
+    val borderBrush = Brush.linearGradient(
         colors = listOf(
-            if (elevated) palette.glassBorderStrong else palette.glassBorder.copy(alpha = (palette.glassBorder.alpha * 1.4f).coerceAtMost(0.6f)),
-            palette.glassBorder.copy(alpha = palette.glassBorder.alpha * 0.45f)
+            if (elevated) palette.glassBorderStrong else palette.glassBorder.copy(alpha = (palette.glassBorder.alpha * 1.35f).coerceAtMost(0.9f)),
+            palette.glassBorder.copy(alpha = palette.glassBorder.alpha * 0.28f),
+            palette.glassBorder.copy(alpha = palette.glassBorder.alpha * 0.65f)
         )
     )
 
     Box(
         modifier = modifier
             .scale(scale)
+            .then(
+                if (elevated) {
+                    Modifier.shadow(
+                        elevation = 16.dp,
+                        shape = shape,
+                        ambientColor = palette.orbPrimary.copy(alpha = if (palette.isDark) 0.28f else 0.22f),
+                        spotColor = palette.orbSecondary.copy(alpha = if (palette.isDark) 0.30f else 0.24f)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clip(shape)
             .background(
-                Brush.verticalGradient(
+                Brush.linearGradient(
                     colors = listOf(
-                        if (elevated) topSheen else bottomFill.copy(alpha = (bottomFill.alpha + 0.03f * glass).coerceAtMost(0.95f)),
-                        bottomFill
+                        topSheen,
+                        bottomFill,
+                        bottomFill.copy(alpha = (bottomFill.alpha * 0.86f).coerceAtLeast(0.04f))
                     )
                 )
             )
-            .border(width = 1.dp, brush = borderBrush, shape = shape)
+            .border(width = if (elevated) 1.25.dp else 1.dp, brush = borderBrush, shape = shape)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -224,21 +263,61 @@ fun GlassIconButton(
     filled: Boolean = false
 ) {
     val palette = GungunTheme.palette
-    val bg = if (filled) palette.surfaceGlassElevated else palette.surfaceGlass
+    val reducedMotion = GungunTheme.reducedMotion
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.90f else 1f,
+        animationSpec = tween(durationMillis = 100),
+        label = "glassIconScale"
+    )
+    val bgBrush = Brush.linearGradient(
+        colors = if (filled) {
+            listOf(
+                Color.White.copy(alpha = if (palette.isDark) 0.22f else 0.72f),
+                palette.surfaceGlassElevated
+            )
+        } else {
+            listOf(
+                Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.56f),
+                palette.surfaceGlass
+            )
+        }
+    )
+    val rimBrush = Brush.linearGradient(
+        colors = listOf(
+            palette.glassBorderStrong,
+            palette.glassBorder.copy(alpha = palette.glassBorder.alpha * 0.35f),
+            palette.glassBorder.copy(alpha = palette.glassBorder.alpha * 0.75f)
+        )
+    )
     Box(
         modifier = modifier
+            .scale(scale)
             .size(size)
+            .then(
+                if (filled) {
+                    Modifier.shadow(
+                        elevation = 10.dp,
+                        shape = CircleShape,
+                        ambientColor = palette.orbPrimary.copy(alpha = 0.24f),
+                        spotColor = palette.orbSecondary.copy(alpha = 0.28f)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clip(CircleShape)
-            .background(bg)
-            .border(1.dp, palette.glassBorder, CircleShape)
-            .clickable(onClick = onClick),
+            .background(bgBrush)
+            .border(if (filled) 1.25.dp else 1.dp, rimBrush, CircleShape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint ?: palette.primaryText,
-            modifier = Modifier.size(size * 0.46f)
+            modifier = Modifier.size(size * 0.48f)
         )
     }
 }
@@ -353,14 +432,28 @@ fun SongListItem(
     modifier: Modifier = Modifier
 ) {
     val palette = GungunTheme.palette
-    val bgColor = if (isCurrent) palette.accent.copy(alpha = 0.10f) else Color.Transparent
+    val shape = RoundedCornerShape(GungunRadii.md)
+    val bgBrush = if (isCurrent) {
+        Brush.linearGradient(
+            listOf(
+                palette.accent.copy(alpha = if (palette.isDark) 0.20f else 0.16f),
+                palette.surfaceGlassElevated
+            )
+        )
+    } else {
+        Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(GungunRadii.sm))
-            .background(bgColor)
+            .padding(horizontal = GungunSpacing.xs, vertical = 2.dp)
+            .clip(shape)
+            .background(bgBrush)
+            .then(
+                if (isCurrent) Modifier.border(1.dp, palette.accent.copy(alpha = 0.35f), shape) else Modifier
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = GungunSpacing.md, vertical = GungunSpacing.xs),
+            .padding(horizontal = GungunSpacing.sm, vertical = GungunSpacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(modifier = Modifier.size(52.dp)) {

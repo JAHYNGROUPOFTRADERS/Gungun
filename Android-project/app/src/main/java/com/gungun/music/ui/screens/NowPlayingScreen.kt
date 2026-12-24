@@ -1,7 +1,16 @@
 package com.gungun.music.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,10 +47,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,7 +58,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gungun.music.domain.model.PlaybackState
@@ -88,6 +103,7 @@ fun NowPlayingScreen(
     onSetPlaybackSpeed: (Float) -> Unit
 ) {
     val palette = GungunTheme.palette
+    val reducedMotion = GungunTheme.reducedMotion
     val track = playback.currentTrack
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
@@ -95,8 +111,26 @@ fun NowPlayingScreen(
     var showSpeedMenu by remember { mutableStateOf(false) }
 
     val duration = playback.durationMs.coerceAtLeast(1L)
-    val currentFraction = if (isDragging) dragFraction else (playback.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    val currentFraction = if (isDragging) {
+        dragFraction
+    } else {
+        (playback.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    }
     val displayedPositionMs = (currentFraction * duration).toLong()
+
+    val artworkScale by animateFloatAsState(
+        targetValue = if (playback.isPlaying || reducedMotion) 1f else 0.93f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f),
+        label = "artworkScale"
+    )
+
+    val playInteraction = remember { MutableInteractionSource() }
+    val playPressed by playInteraction.collectIsPressedAsState()
+    val playScale by animateFloatAsState(
+        targetValue = if (playPressed && !reducedMotion) 0.91f else 1f,
+        animationSpec = tween(durationMillis = 100),
+        label = "playOrbScale"
+    )
 
     GungunBackground {
         Column(
@@ -116,37 +150,79 @@ fun NowPlayingScreen(
                 GlassIconButton(
                     icon = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = "Minimize player",
-                    onClick = onDismiss
+                    onClick = onDismiss,
+                    size = 46.dp
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "NOW PLAYING",
-                        style = GungunMonoStyle,
-                        color = palette.secondaryText
+                        text = "Now Playing",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.primaryText
                     )
                     if (track != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
                         SourceIndicator(source = track.sourceType)
                     }
                 }
                 GlassIconButton(
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
                     contentDescription = "Open queue",
-                    onClick = onOpenQueue
+                    onClick = onOpenQueue,
+                    size = 46.dp
                 )
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Large album artwork
-            AlbumArtwork(
-                artworkUri = track?.artworkUri,
-                contentDescription = track?.album,
+            // Luminous Floating Artwork Showcase
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.88f)
+                    .fillMaxWidth(0.86f)
                     .aspectRatio(1f),
-                cornerRadius = GungunRadii.xl
-            )
+                contentAlignment = Alignment.Center
+            ) {
+                // Soft glowing halo behind artwork
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scale(artworkScale * 1.06f)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    palette.orbPrimary.copy(alpha = if (palette.isDark) 0.42f else 0.36f),
+                                    palette.orbSecondary.copy(alpha = if (palette.isDark) 0.22f else 0.20f),
+                                    Color.Transparent
+                                )
+                            ),
+                            shape = RoundedCornerShape(36.dp)
+                        )
+                )
+                AlbumArtwork(
+                    artworkUri = track?.artworkUri,
+                    contentDescription = track?.album,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scale(artworkScale)
+                        .shadow(
+                            elevation = if (playback.isPlaying) 28.dp else 14.dp,
+                            shape = RoundedCornerShape(28.dp),
+                            ambientColor = palette.orbPrimary.copy(alpha = 0.45f),
+                            spotColor = palette.orbSecondary.copy(alpha = 0.50f)
+                        )
+                        .border(
+                            width = 1.5.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (palette.isDark) 0.46f else 0.85f),
+                                    palette.glassBorder.copy(alpha = 0.18f),
+                                    palette.accent.copy(alpha = 0.35f)
+                                )
+                            ),
+                            shape = RoundedCornerShape(28.dp)
+                        ),
+                    cornerRadius = 28.dp
+                )
+            }
 
             Spacer(modifier = Modifier.weight(1f))
 
@@ -166,7 +242,7 @@ fun NowPlayingScreen(
                 }
             }
 
-            // Track info + favorite
+            // Track info + frosted heart button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -174,53 +250,54 @@ fun NowPlayingScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track?.title ?: "Nothing playing",
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                         color = palette.primaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = track?.let { "${it.artist} · ${it.album}" } ?: "Choose a song from your library",
+                        text = track?.let {
+                            if (it.album.isNotBlank()) "${it.artist} · ${it.album}" else it.artist
+                        } ?: "Choose a song from your library",
                         style = MaterialTheme.typography.bodyLarge,
                         color = palette.secondaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(onClick = onToggleFavorite) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Toggle favorite",
-                        tint = if (isFavorite) palette.accent else palette.secondaryText,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                Spacer(modifier = Modifier.width(GungunSpacing.sm))
+                GlassIconButton(
+                    icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
+                    onClick = onToggleFavorite,
+                    tint = if (isFavorite) palette.accent else palette.primaryText,
+                    size = 48.dp,
+                    filled = isFavorite
+                )
             }
 
-            // Quality pill
+            // Quality & timer pills
             if (track != null) {
                 Spacer(modifier = Modifier.height(GungunSpacing.xs))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = track.mimeType.substringAfter('/').uppercase(),
-                        style = GungunMonoStyle,
-                        color = palette.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(GungunRadii.pill))
-                            .background(palette.surfaceGlassElevated)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(GungunSpacing.xs)
+                ) {
+                    GlassPillBadge(
+                        text = track.mimeType.substringAfter('/').uppercase().ifBlank { "AUDIO" },
+                        color = palette.accent
                     )
+                    if (playback.playbackSpeed != 1.0f) {
+                        GlassPillBadge(
+                            text = "${playback.playbackSpeed}x",
+                            color = palette.primaryText
+                        )
+                    }
                     if (playback.sleepTimerRemainingMs != null) {
-                        Spacer(modifier = Modifier.width(GungunSpacing.xs))
-                        Text(
-                            text = "Timer ${formatDurationMs(playback.sleepTimerRemainingMs)}",
-                            style = GungunMonoStyle,
-                            color = palette.warning,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(GungunRadii.pill))
-                                .background(palette.surfaceGlassElevated)
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        GlassPillBadge(
+                            text = "Sleep ${formatDurationMs(playback.sleepTimerRemainingMs)}",
+                            color = palette.warning
                         )
                     }
                 }
@@ -228,24 +305,24 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(GungunSpacing.md))
 
-            // Seekbar
-            Slider(
-                value = currentFraction,
-                onValueChange = {
+            // Luminous Liquid Glass Seekbar
+            GlassProgressBar(
+                fraction = currentFraction,
+                onSeekChange = { f ->
                     isDragging = true
-                    dragFraction = it
+                    dragFraction = f
                 },
-                onValueChangeFinished = {
-                    onSeek((dragFraction * duration).toLong())
+                onSeekCommit = { f ->
+                    onSeek((f * duration).toLong())
                     isDragging = false
                 },
-                colors = SliderDefaults.colors(
-                    thumbColor = palette.accent,
-                    activeTrackColor = palette.accent,
-                    inactiveTrackColor = palette.divider
-                ),
+                accentStart = palette.accent,
+                accentEnd = palette.orbSecondary,
+                trackInactive = Color.White.copy(alpha = if (palette.isDark) 0.18f else 0.52f),
+                thumbGlow = palette.accent,
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(modifier = Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -256,7 +333,7 @@ fun NowPlayingScreen(
                     color = palette.secondaryText
                 )
                 Text(
-                    text = "-${formatDurationMs((duration - displayedPositionMs).coerceAtLeast(0L))}",
+                    text = formatDurationMs(duration),
                     style = GungunMonoStyle,
                     color = palette.secondaryText
                 )
@@ -264,20 +341,18 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(GungunSpacing.md))
 
-            // Main Transport Controls
+            // Sculpted Liquid Glass Transport Deck
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                IconButton(onClick = onToggleShuffle) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shuffle,
-                        contentDescription = "Shuffle",
-                        tint = if (playback.shuffleEnabled) palette.accent else palette.secondaryText,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+                TransportToggleButton(
+                    icon = Icons.Rounded.Shuffle,
+                    contentDescription = "Shuffle",
+                    active = playback.shuffleEnabled,
+                    onClick = onToggleShuffle
+                )
                 GlassIconButton(
                     icon = Icons.Rounded.SkipPrevious,
                     contentDescription = "Previous",
@@ -285,19 +360,48 @@ fun NowPlayingScreen(
                     size = 56.dp,
                     filled = true
                 )
+                // Primary Glossy Play/Pause Orb
                 Box(
                     modifier = Modifier
-                        .size(74.dp)
+                        .scale(playScale)
+                        .size(80.dp)
+                        .shadow(
+                            elevation = 22.dp,
+                            shape = CircleShape,
+                            ambientColor = palette.accent.copy(alpha = 0.55f),
+                            spotColor = palette.orbSecondary.copy(alpha = 0.65f)
+                        )
                         .clip(CircleShape)
-                        .background(palette.accent)
-                        .clickable(onClick = onTogglePlayPause),
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (palette.isDark) 0.96f else 0.98f),
+                                    palette.accent.copy(alpha = if (palette.isDark) 0.92f else 0.94f)
+                                )
+                            )
+                        )
+                        .border(
+                            width = 2.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.92f),
+                                    palette.accent.copy(alpha = 0.45f)
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                        .clickable(
+                            interactionSource = playInteraction,
+                            indication = null,
+                            onClick = onTogglePlayPause
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (playback.isPlaying) "Pause" else "Play",
-                        tint = palette.onAccent,
-                        modifier = Modifier.size(38.dp)
+                        tint = if (palette.isDark) Color(0xFF151226) else palette.accent,
+                        modifier = Modifier.size(40.dp)
                     )
                 }
                 GlassIconButton(
@@ -307,45 +411,45 @@ fun NowPlayingScreen(
                     size = 56.dp,
                     filled = true
                 )
-                IconButton(onClick = onCycleRepeat) {
-                    Icon(
-                        imageVector = if (playback.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        contentDescription = "Repeat mode",
-                        tint = if (playback.repeatMode != RepeatMode.OFF) palette.accent else palette.secondaryText,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+                TransportToggleButton(
+                    icon = if (playback.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                    contentDescription = "Repeat mode",
+                    active = playback.repeatMode != RepeatMode.OFF,
+                    onClick = onCycleRepeat
+                )
             }
 
             Spacer(modifier = Modifier.height(GungunSpacing.lg))
 
-            // Secondary Actions Row (including Download on music control side)
+            // Frosted Utility Dock (Queue / Smart / Sleep / Speed / Save)
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(GungunRadii.pill),
-                contentPadding = PaddingValues(horizontal = GungunSpacing.sm, vertical = GungunSpacing.xs)
+                shape = RoundedCornerShape(GungunRadii.xl),
+                elevated = true,
+                contentPadding = PaddingValues(horizontal = GungunSpacing.xs, vertical = 10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceAround,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (track?.isOnline == true && downloadAvailable) {
-                        ActionChip(
+                        DockActionItem(
                             icon = Icons.Rounded.Download,
                             label = "Save",
                             onClick = onDownloadCurrent
                         )
                     }
-                    ActionChip(
+                    DockActionItem(
                         icon = Icons.Rounded.AutoAwesome,
                         label = playback.shuffleMode.name.lowercase().replaceFirstChar { it.uppercase() },
                         onClick = onOpenSmartShuffle
                     )
                     Box {
-                        ActionChip(
+                        DockActionItem(
                             icon = Icons.Rounded.Bedtime,
                             label = if (playback.sleepTimerRemainingMs != null) "Timer On" else "Sleep",
+                            active = playback.sleepTimerRemainingMs != null,
                             onClick = { showTimerMenu = true }
                         )
                         DropdownMenu(expanded = showTimerMenu, onDismissRequest = { showTimerMenu = false }) {
@@ -361,9 +465,10 @@ fun NowPlayingScreen(
                         }
                     }
                     Box {
-                        ActionChip(
+                        DockActionItem(
                             icon = Icons.Rounded.Speed,
                             label = "${playback.playbackSpeed}x",
+                            active = playback.playbackSpeed != 1.0f,
                             onClick = { showSpeedMenu = true }
                         )
                         DropdownMenu(expanded = showSpeedMenu, onDismissRequest = { showSpeedMenu = false }) {
@@ -378,34 +483,197 @@ fun NowPlayingScreen(
                             }
                         }
                     }
+                    DockActionItem(
+                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                        label = "Queue",
+                        onClick = onOpenQueue
+                    )
                 }
             }
-            Spacer(modifier = Modifier.height(GungunSpacing.sm))
+            Spacer(modifier = Modifier.height(GungunSpacing.xs))
         }
     }
 }
 
 @Composable
-private fun ActionChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
+private fun GlassPillBadge(
+    text: String,
+    color: Color
+) {
+    val palette = GungunTheme.palette
+    Text(
+        text = text,
+        style = GungunMonoStyle,
+        color = color,
+        modifier = Modifier
+            .clip(RoundedCornerShape(GungunRadii.pill))
+            .background(palette.surfaceGlassElevated)
+            .border(1.dp, palette.glassBorder, RoundedCornerShape(GungunRadii.pill))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
+private fun GlassProgressBar(
+    fraction: Float,
+    onSeekChange: (Float) -> Unit,
+    onSeekCommit: (Float) -> Unit,
+    accentStart: Color,
+    accentEnd: Color,
+    trackInactive: Color,
+    thumbGlow: Color,
+    modifier: Modifier = Modifier
+) {
+    var latestFraction by remember { mutableFloatStateOf(fraction) }
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val f = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    latestFraction = f
+                    onSeekChange(f)
+                    onSeekCommit(f)
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        val f = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        latestFraction = f
+                        onSeekChange(f)
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        val f = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        latestFraction = f
+                        onSeekChange(f)
+                    },
+                    onDragEnd = { onSeekCommit(latestFraction) },
+                    onDragCancel = { onSeekCommit(latestFraction) }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(22.dp)
+        ) {
+            val trackHeight = 6.dp.toPx()
+            val y = (size.height - trackHeight) / 2f
+            val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+            val thumbX = (fraction.coerceIn(0f, 1f) * size.width).coerceIn(8.dp.toPx(), size.width - 8.dp.toPx())
+            val centerY = size.height / 2f
+
+            // Inactive frosted track
+            drawRoundRect(
+                color = trackInactive,
+                topLeft = Offset(0f, y),
+                size = Size(size.width, trackHeight),
+                cornerRadius = corner
+            )
+            // Active luminous gradient track
+            drawRoundRect(
+                brush = Brush.horizontalGradient(listOf(accentStart, accentEnd)),
+                topLeft = Offset(0f, y),
+                size = Size(thumbX.coerceAtLeast(trackHeight), trackHeight),
+                cornerRadius = corner
+            )
+            // Thumb outer glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(thumbGlow.copy(alpha = 0.52f), Color.Transparent),
+                    center = Offset(thumbX, centerY),
+                    radius = 15.dp.toPx()
+                ),
+                radius = 15.dp.toPx(),
+                center = Offset(thumbX, centerY)
+            )
+            // Thumb core
+            drawCircle(
+                color = Color.White,
+                radius = 8.dp.toPx(),
+                center = Offset(thumbX, centerY)
+            )
+            drawCircle(
+                color = accentEnd,
+                radius = 4.dp.toPx(),
+                center = Offset(thumbX, centerY)
+            )
+        }
+    }
+}
+
+@Composable
+private fun TransportToggleButton(
+    icon: ImageVector,
+    contentDescription: String,
+    active: Boolean,
     onClick: () -> Unit
 ) {
     val palette = GungunTheme.palette
-    Row(
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clip(RoundedCornerShape(GungunRadii.pill))
+            .background(if (active) palette.accent.copy(alpha = 0.16f) else Color.Transparent)
+            .then(
+                if (active) {
+                    Modifier.border(1.dp, palette.accent.copy(alpha = 0.40f), RoundedCornerShape(GungunRadii.pill))
+                } else {
+                    Modifier
+                }
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
-        Spacer(modifier = Modifier.width(6.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (active) palette.accent else palette.secondaryText,
+            modifier = Modifier.size(24.dp)
+        )
+        if (active) {
+            Spacer(modifier = Modifier.height(3.dp))
+            Box(
+                modifier = Modifier
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DockActionItem(
+    icon: ImageVector,
+    label: String,
+    active: Boolean = false,
+    onClick: () -> Unit
+) {
+    val palette = GungunTheme.palette
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(GungunRadii.md))
+            .background(if (active) palette.accent.copy(alpha = 0.16f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) palette.accent else palette.primaryText,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = palette.primaryText,
-            textAlign = TextAlign.Center
+            style = MaterialTheme.typography.labelSmall,
+            color = if (active) palette.accent else palette.secondaryText,
+            maxLines = 1
         )
     }
 }

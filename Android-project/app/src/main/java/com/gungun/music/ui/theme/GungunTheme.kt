@@ -91,6 +91,9 @@ data class GungunPalette(
     val accentContainer: Color,
     val glassBorder: Color,
     val glassBorderStrong: Color,
+    val orbPrimary: Color,
+    val orbSecondary: Color,
+    val orbTertiary: Color,
     val divider: Color,
     val error: Color,
     val success: Color,
@@ -118,22 +121,34 @@ object GungunRadii {
 
 private fun darkPalette(accent: GungunAccentPreset, glassIntensity: Float = 0.7f): GungunPalette {
     val g = glassIntensity.coerceIn(0f, 1f)
+    val orbSecondary = when (accent) {
+        GungunAccentPreset.CHAMPAGNE -> Color(0xFF7B6BB0)
+        GungunAccentPreset.COPPER -> Color(0xFF6B4C82)
+        GungunAccentPreset.SAGE -> Color(0xFF476FA3)
+        GungunAccentPreset.SAPPHIRE -> Color(0xFF8B72C7)
+        GungunAccentPreset.ROSE -> Color(0xFF8167BD)
+        GungunAccentPreset.AMETHYST -> Color(0xFF5D84D6)
+        GungunAccentPreset.EMBER -> Color(0xFF8E519E)
+    }
     return GungunPalette(
         isDark = true,
-        background = Color(0xFF090A0D),
-        backgroundSecondary = Color(0xFF111318),
-        surfaceGlass = Color.White.copy(alpha = 0.025f + 0.11f * g),
-        surfaceGlassElevated = Color.White.copy(alpha = 0.05f + 0.15f * g),
-        surfaceCard = Color(0xFF181A21),
-        surfaceHigh = Color(0xFF21242D),
-        primaryText = Color(0xFFF5F3EF),
-        secondaryText = Color(0xFF92939B),
+        background = Color(0xFF0A0B14),
+        backgroundSecondary = Color(0xFF14162A),
+        surfaceGlass = Color.White.copy(alpha = 0.055f + 0.125f * g),
+        surfaceGlassElevated = Color.White.copy(alpha = 0.10f + 0.16f * g),
+        surfaceCard = Color(0xFF171A2B),
+        surfaceHigh = Color(0xFF232740),
+        primaryText = Color(0xFFF7F6FB),
+        secondaryText = Color(0xFFA7A9BE),
         accent = accent.darkColor,
-        onAccent = Color(0xFF261900),
+        onAccent = if (accent == GungunAccentPreset.AMETHYST || accent == GungunAccentPreset.SAPPHIRE) Color(0xFF141028) else Color(0xFF221600),
         accentContainer = accent.darkContainer,
-        glassBorder = Color.White.copy(alpha = 0.05f + 0.16f * g),
-        glassBorderStrong = Color.White.copy(alpha = 0.10f + 0.24f * g),
-        divider = Color(0xFF2B2D35),
+        glassBorder = Color.White.copy(alpha = 0.12f + 0.22f * g),
+        glassBorderStrong = Color.White.copy(alpha = 0.22f + 0.34f * g),
+        orbPrimary = accent.darkColor,
+        orbSecondary = orbSecondary,
+        orbTertiary = Color(0xFF7082E6),
+        divider = Color(0xFF2E324B),
         error = Color(0xFFFF897D),
         success = Color(0xFF86D9B4),
         warning = Color(0xFFE4C284)
@@ -142,22 +157,39 @@ private fun darkPalette(accent: GungunAccentPreset, glassIntensity: Float = 0.7f
 
 private fun lightPalette(accent: GungunAccentPreset, glassIntensity: Float = 0.7f): GungunPalette {
     val g = glassIntensity.coerceIn(0f, 1f)
+    val orbPrimary = when (accent) {
+        GungunAccentPreset.CHAMPAGNE -> Color(0xFFD8B77A)
+        GungunAccentPreset.COPPER -> Color(0xFFD49A82)
+        GungunAccentPreset.SAGE -> Color(0xFF85BFA8)
+        GungunAccentPreset.SAPPHIRE -> Color(0xFF89ADE0)
+        GungunAccentPreset.ROSE -> Color(0xFFE29FB8)
+        GungunAccentPreset.AMETHYST -> Color(0xFFAC95F0)
+        GungunAccentPreset.EMBER -> Color(0xFFEC9B7E)
+    }
+    val orbSecondary = when (accent) {
+        GungunAccentPreset.CHAMPAGNE -> Color(0xFFABA0E0)
+        GungunAccentPreset.AMETHYST -> Color(0xFF89B0FA)
+        else -> Color(0xFFA8A0EC)
+    }
     return GungunPalette(
         isDark = false,
-        background = Color(0xFFF7F5F0),
-        backgroundSecondary = Color(0xFFEFECE4),
-        surfaceGlass = Color.White.copy(alpha = 0.35f + 0.55f * g),
-        surfaceGlassElevated = Color.White.copy(alpha = 0.55f + 0.40f * g),
+        background = Color(0xFFECEAF8),
+        backgroundSecondary = Color(0xFFE0DDF6),
+        surfaceGlass = Color.White.copy(alpha = 0.24f + 0.34f * g),
+        surfaceGlassElevated = Color.White.copy(alpha = 0.38f + 0.36f * g),
         surfaceCard = Color(0xFFFFFFFF),
-        surfaceHigh = Color(0xFFE6E2D8),
-        primaryText = Color(0xFF15161A),
-        secondaryText = Color(0xFF5C5D66),
+        surfaceHigh = Color(0xFFE5E2F5),
+        primaryText = Color(0xFF17182B),
+        secondaryText = Color(0xFF565975),
         accent = accent.lightColor,
         onAccent = Color(0xFFFFFFFF),
         accentContainer = accent.lightContainer,
-        glassBorder = Color(0xFF15161A).copy(alpha = 0.06f + 0.14f * g),
-        glassBorderStrong = Color(0xFF15161A).copy(alpha = 0.12f + 0.20f * g),
-        divider = Color(0xFFDCD7CC),
+        glassBorder = Color.White.copy(alpha = 0.36f + 0.38f * g),
+        glassBorderStrong = Color.White.copy(alpha = 0.56f + 0.38f * g),
+        orbPrimary = orbPrimary,
+        orbSecondary = orbSecondary,
+        orbTertiary = Color(0xFFC39BE8),
+        divider = Color(0xFFD1CEE8),
         error = Color(0xFFB3261E),
         success = Color(0xFF1F6E4E),
         warning = Color(0xFF8A5D12)
