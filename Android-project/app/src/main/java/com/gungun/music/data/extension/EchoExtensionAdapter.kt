@@ -12,6 +12,7 @@ import com.gungun.music.domain.model.SourceType
 import com.gungun.music.domain.model.Track
 import com.gungun.music.extension.GungunMusicExtension
 import dev.brahmkshatriya.echo.common.clients.AlbumClient
+import dev.brahmkshatriya.echo.common.clients.ArtistClient
 import dev.brahmkshatriya.echo.common.clients.ExtensionClient
 import dev.brahmkshatriya.echo.common.clients.HomeFeedClient
 import dev.brahmkshatriya.echo.common.clients.LibraryFeedClient
@@ -21,6 +22,7 @@ import dev.brahmkshatriya.echo.common.clients.SearchFeedClient
 import dev.brahmkshatriya.echo.common.clients.TrackClient
 import dev.brahmkshatriya.echo.common.helpers.WebViewRequest
 import dev.brahmkshatriya.echo.common.models.Album
+import dev.brahmkshatriya.echo.common.models.Artist
 import dev.brahmkshatriya.echo.common.models.Feed
 import dev.brahmkshatriya.echo.common.models.ImageHolder
 import dev.brahmkshatriya.echo.common.models.Playlist
@@ -379,67 +381,257 @@ class EchoExtensionAdapter(
         return result
     }
 
+    /**
+     * Resolves a shared Spotify link (track, album, playlist, artist or Liked Songs)
+     * into a Gungun collection and its playable tracks.
+     */
+    suspend fun loadLinkContent(url: String): Pair<SourceCollection?, List<Track>>? {
+        ensureInitialized()
+        val (type, rawId) = parseSpotifyLink(url) ?: return null
+        val uri = when {
+            rawId.startsWith("spotify:") -> rawId
+            type == "collection" -> "spotify:collection:$rawId"
+            else -> "spotify:$type:$rawId"
+        }
+        return when (type) {
+            "track" -> {
+                val trackClient = client as? TrackClient ?: return null
+                val loaded = runCatching {
+                    trackClient.loadTrack(EchoTrack(id = uri, title = ""), isDownload = false)
+                }.getOrNull() ?: return null
+                echoTrackCache[loaded.id] = loaded
+                null to listOf(toGungunTrack(loaded))
+            }
+            "playlist", "collection" -> {
+                val playlistClient = client as? PlaylistClient ?: return null
+                val fallbackTitle = if (type == "collection") "Liked Songs" else "Spotify Playlist"
+                val stub = Playlist(id = uri, title = fallbackTitle, isEditable = false)
+                val loaded = runCatching { playlistClient.loadPlaylist(stub) }.getOrDefault(stub)
+                echoPlaylistCache[loaded.id] = loaded
+                val feed = playlistClient.loadTracks(loaded)
+                val echoTracks = if (feed != null) {
+                    loadAllPages(feed, feed.notSortTabs.firstOrNull(), maxPages = 40)
+                } else {
+                    emptyList()
+                }
+                if (echoTracks.isEmpty()) {
+                    null
+                } else {
+                    echoTracks.forEach { echoTrackCache[it.id] = it }
+                    val collection = SourceCollection(
+                        id = loaded.id,
+                        title = loaded.title.ifBlank { fallbackTitle },
+                        subtitle = loaded.subtitle ?: loaded.authors.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
+                        artworkUri = loaded.cover.toUrlOrNull(),
+                        isPlaylist = true,
+                        extensionId = id
+                    )
+                    collection to echoTracks.map { toGungunTrack(it) }
+                }
+            }
+            "album" -> {
+                val albumClient = client as? AlbumClient ?: return null
+                val stub = Album(id = uri, title = "")
+                val loaded = runCatching { albumClient.loadAlbum(stub) }.getOrDefault(stub)
+                echoAlbumCache[loaded.id] = loaded
+                val feed = albumClient.loadTracks(loaded)
+                val echoTracks = if (feed != null) {
+                    loadAllPages(feed, feed.notSortTabs.firstOrNull(), maxPages = 20)
+                } else {
+                    emptyList()
+                }
+                if (echoTracks.isEmpty()) {
+                    null
+                } else {
+                    echoTracks.forEach { echoTrackCache[it.id] = it }
+                    val collection = SourceCollection(
+                        id = loaded.id,
+                        title = loaded.title.ifBlank { "Spotify Album" },
+                        subtitle = loaded.subtitle ?: loaded.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
+                        artworkUri = loaded.cover.toUrlOrNull(),
+                        isPlaylist = false,
+                        extensionId = id
+                    )
+                    collection to echoTracks.map { toGungunTrack(it) }
+                }
+            }
+            "artist" -> {
+                val artistClient = client as? ArtistClient ?: return null
+                val stub = Artist(id = uri, name = "")
+                val loaded = runCatching { artistClient.loadArtist(stub) }.getOrDefault(stub)
+                val feed = artistClient.loadFeed(loaded) ?: return null
+                val shelvesInFeed = loadAllPages(feed, feed.notSortTabs.firstOrNull(), maxPages = 2)
+                val echoTracks = ArrayList<EchoTrack>()
+                for (shelf in shelvesInFeed) {
+                    when (shelf) {
+                        is Shelf.Lists.Tracks -> echoTracks += shelf.list
+                        is Shelf.Lists.Items -> echoTracks += shelf.list.filterIsInstance<EchoTrack>()
+                        is Shelf.Item -> (shelf.media as? EchoTrack)?.let { echoTracks += it }
+                        else -> Unit
+                    }
+                    if (echoTracks.size >= 50) break
+                }
+                if (echoTracks.isEmpty()) {
+                    null
+                } else {
+                    val chosen = echoTracks.distinctBy { it.id }.take(50)
+                    chosen.forEach { echoTrackCache[it.id] = it }
+                    null to chosen.map { toGungunTrack(it) }
+                }
+            }
+            else -> null
+        }
+    }
+
+    /** Extracts a Spotify entity type and id from a URL or `spotify:` URI. */
+    private fun parseSpotifyLink(input: String): Pair<String, String>? {
+        val text = input.trim()
+        val uriMatch = Regex(
+            "spotify:(track|album|playlist|artist|collection):([A-Za-z0-9:_-]+)",
+            RegexOption.IGNORE_CASE
+        ).find(text)
+        if (uriMatch != null) {
+            return uriMatch.groupValues[1].lowercase() to uriMatch.groupValues[2]
+        }
+        val url = Regex("https?://[^\\s\"'<>]+").find(text)?.value ?: text
+        val parsed = android.net.Uri.parse(url)
+        val host = parsed.host?.lowercase().orEmpty()
+        if (host != "open.spotify.com" && !host.endsWith(".spotify.com")) return null
+        val segments = parsed.pathSegments.filter { it.isNotBlank() }
+        val types = setOf("track", "album", "playlist", "artist", "collection")
+        val typeIndex = segments.indexOfFirst { it.lowercase() in types }
+        if (typeIndex < 0 || typeIndex + 1 >= segments.size) return null
+        val type = segments[typeIndex].lowercase()
+        var entityId = segments[typeIndex + 1]
+        if (type == "collection") entityId = "tracks"
+        return type to entityId
+    }
+
     private suspend fun extractShelvesFromFeed(feed: Feed<Shelf>, limitPerShelf: Int): List<SourceShelf> {
         val shelves = ArrayList<SourceShelf>()
         val tabs = if (feed.notSortTabs.isEmpty()) listOf<Tab?>(null) else feed.notSortTabs.take(3)
-        for (tab in tabs) {
-            val shelvesInTab = loadAllPages(feed, tab, maxPages = 5)
-            for (shelf in shelvesInTab) {
-                when (shelf) {
-                    is Shelf.Lists.Tracks -> {
-                        val tracks = shelf.list.take(limitPerShelf).map { t ->
-                            echoTrackCache[t.id] = t
-                            toGungunTrack(t)
-                        }
-                        if (tracks.isNotEmpty()) {
-                            shelves += SourceShelf(id = shelf.id, title = shelf.title, tracks = tracks)
-                        }
+
+        fun addItem(
+            item: Any,
+            tracks: MutableList<Track>,
+            collections: MutableList<SourceCollection>
+        ) {
+            when (item) {
+                is EchoTrack -> {
+                    echoTrackCache[item.id] = item
+                    tracks += toGungunTrack(item)
+                }
+                is Playlist -> {
+                    echoPlaylistCache[item.id] = item
+                    collections += SourceCollection(
+                        id = item.id,
+                        title = item.title,
+                        subtitle = item.subtitle ?: item.authors.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
+                        artworkUri = item.cover.toUrlOrNull(),
+                        isPlaylist = true,
+                        extensionId = id
+                    )
+                }
+                is Album -> {
+                    echoAlbumCache[item.id] = item
+                    collections += SourceCollection(
+                        id = item.id,
+                        title = item.title,
+                        subtitle = item.subtitle ?: item.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
+                        artworkUri = item.cover.toUrlOrNull(),
+                        isPlaylist = false,
+                        extensionId = id
+                    )
+                }
+                else -> Unit
+            }
+        }
+
+        suspend fun addShelf(shelf: Shelf, depth: Int) {
+            when (shelf) {
+                is Shelf.Lists.Tracks -> {
+                    val tracks = shelf.list.take(limitPerShelf).map { t ->
+                        echoTrackCache[t.id] = t
+                        toGungunTrack(t)
                     }
-                    is Shelf.Lists.Items -> {
-                        val tracks = ArrayList<Track>()
-                        val collections = ArrayList<SourceCollection>()
-                        for (item in shelf.list.take(limitPerShelf)) {
-                            when (item) {
-                                is EchoTrack -> {
-                                    echoTrackCache[item.id] = item
-                                    tracks += toGungunTrack(item)
-                                }
-                                is Playlist -> {
-                                    echoPlaylistCache[item.id] = item
-                                    collections += SourceCollection(
-                                        id = item.id,
-                                        title = item.title,
-                                        subtitle = item.subtitle ?: item.authors.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
-                                        artworkUri = item.cover.toUrlOrNull(),
-                                        isPlaylist = true,
-                                        extensionId = id
-                                    )
-                                }
-                                is Album -> {
-                                    echoAlbumCache[item.id] = item
-                                    collections += SourceCollection(
-                                        id = item.id,
-                                        title = item.title,
-                                        subtitle = item.subtitle ?: item.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
-                                        artworkUri = item.cover.toUrlOrNull(),
-                                        isPlaylist = false,
-                                        extensionId = id
-                                    )
-                                }
-                                else -> Unit
-                            }
-                        }
-                        if (tracks.isNotEmpty() || collections.isNotEmpty()) {
+                    if (tracks.isNotEmpty()) {
+                        shelves += SourceShelf(id = shelf.id, title = shelf.title, tracks = tracks)
+                    }
+                }
+                is Shelf.Lists.Items -> {
+                    val tracks = ArrayList<Track>()
+                    val collections = ArrayList<SourceCollection>()
+                    for (item in shelf.list.take(limitPerShelf)) {
+                        addItem(item, tracks, collections)
+                    }
+                    if (tracks.isNotEmpty() || collections.isNotEmpty()) {
+                        shelves += SourceShelf(
+                            id = shelf.id,
+                            title = shelf.title,
+                            tracks = tracks,
+                            collections = collections
+                        )
+                    }
+                }
+                is Shelf.Item -> {
+                    // Spotify returns Recently Played items as single Shelf.Item entries.
+                    val tracks = ArrayList<Track>()
+                    val collections = ArrayList<SourceCollection>()
+                    addItem(shelf.media, tracks, collections)
+                    if (tracks.isNotEmpty()) {
+                        val existing = shelves.firstOrNull { it.id == "gungun_recent_items" }
+                        if (existing != null) {
+                            shelves[shelves.indexOf(existing)] = existing.copy(
+                                tracks = (existing.tracks + tracks).distinctBy { it.id }.take(limitPerShelf)
+                            )
+                        } else {
                             shelves += SourceShelf(
-                                id = shelf.id,
-                                title = shelf.title,
-                                tracks = tracks,
-                                collections = collections
+                                id = "gungun_recent_items",
+                                title = "Recently Played",
+                                tracks = tracks.take(limitPerShelf)
                             )
                         }
                     }
-                    else -> Unit
+                    if (collections.isNotEmpty()) {
+                        shelves += SourceShelf(
+                            id = shelf.id,
+                            title = shelf.title.ifBlank { "More from your account" },
+                            collections = collections.take(limitPerShelf)
+                        )
+                    }
                 }
+                is Shelf.Lists.Categories -> {
+                    if (depth < 1) {
+                        for (category in shelf.list.take(4)) {
+                            val catFeed = category.feed ?: continue
+                            val nested = loadAllPages(
+                                catFeed,
+                                catFeed.notSortTabs.firstOrNull(),
+                                maxPages = 1
+                            )
+                            for (inner in nested) addShelf(inner, depth + 1)
+                        }
+                    }
+                }
+                is Shelf.Category -> {
+                    if (depth < 1) {
+                        val catFeed = shelf.feed ?: return
+                        val nested = loadAllPages(
+                            catFeed,
+                            catFeed.notSortTabs.firstOrNull(),
+                            maxPages = 1
+                        )
+                        for (inner in nested) addShelf(inner, depth + 1)
+                    }
+                }
+                else -> Unit
+            }
+        }
+
+        for (tab in tabs) {
+            val shelvesInTab = loadAllPages(feed, tab, maxPages = 5)
+            for (shelf in shelvesInTab) {
+                addShelf(shelf, 0)
             }
         }
         return shelves

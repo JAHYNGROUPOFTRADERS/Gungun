@@ -1,6 +1,7 @@
 package com.gungun.music
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -81,9 +82,35 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleIncomingIntent(intent)
         setContent {
             GungunAppRoot(viewModel = viewModel)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    /** Opens a shared or clicked Spotify link directly in Gungun. */
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val text = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data?.toString()
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            else -> null
+        } ?: return
+        val link = extractSpotifyLink(text) ?: return
+        viewModel.openSpotifyLink(link)
+    }
+
+    private fun extractSpotifyLink(text: String): String? {
+        val trimmed = text.trim()
+        if (trimmed.startsWith("spotify:", ignoreCase = true)) return trimmed
+        return Regex("""https?://(?:open\.spotify\.com|spotify\.link)/[^\s"'<>]+""", RegexOption.IGNORE_CASE)
+            .find(text)?.value
     }
 }
 

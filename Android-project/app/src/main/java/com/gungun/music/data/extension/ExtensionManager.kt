@@ -75,6 +75,13 @@ data class PendingExtensionInstall(
     val formatLabel: String
 )
 
+/** Content resolved from an external source link (for example a shared Spotify link). */
+data class LinkContent(
+    val title: String,
+    val tracks: List<Track>,
+    val collection: SourceCollection? = null
+)
+
 /**
  * Installs, loads and runs third-party Gungun online music extension packages.
  *
@@ -613,6 +620,48 @@ class ExtensionManager(
             )
         }
 
+    /** Opens a shared source link (Spotify track, playlist, album or Liked Songs) and loads its tracks. */
+    suspend fun loadSourceLink(url: String, sourceId: String = SPOTIFY_SOURCE_ID): OnlineResult<LinkContent> =
+        withContext(Dispatchers.IO) {
+            val adapter = loaded[sourceId] as? EchoExtensionAdapter
+                ?: return@withContext OnlineResult.Error(
+                    message = "The Spotify source is not added yet.",
+                    kind = OnlineErrorKind.UNAVAILABLE
+                )
+            val resolvedUrl = resolveRedirects(url)
+            runCatching {
+                val (collection, tracks) = adapter.loadLinkContent(resolvedUrl)
+                    ?: error("This link is not a Spotify track, playlist or album.")
+                if (tracks.isEmpty()) error("No playable tracks were found in this link.")
+                LinkContent(
+                    title = collection?.title ?: tracks.first().title,
+                    tracks = tracks.map { wrapTrack(sourceId, it) },
+                    collection = collection
+                )
+            }.fold(
+                onSuccess = { OnlineResult.Success(it) },
+                onFailure = {
+                    OnlineResult.Error(
+                        message = it.message ?: "Could not open this link.",
+                        kind = OnlineErrorKind.UNAVAILABLE,
+                        cause = it
+                    )
+                }
+            )
+        }
+
+    /** Follows short-link redirects (spotify.link) to the final URL. */
+    private fun resolveRedirects(url: String): String {
+        if (!url.contains("spotify.link", ignoreCase = true)) return url
+        return runCatching {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "Mozilla/5.0")
+                .build()
+            httpClient.newCall(request).execute().use { response -> response.request.url.toString() }
+        }.getOrDefault(url)
+    }
+
     private fun activeExtensions(sourceId: String? = null): List<GungunMusicExtension> {
         if (!sourceId.isNullOrBlank()) {
             loaded[sourceId]?.let { return listOf(it) }
@@ -786,6 +835,10 @@ class ExtensionManager(
         const val DISPLAY_NAME = "Gungun"
         const val DEFAULT_SOURCE_ID = "saavn_music"
         const val YOUTUBE_SOURCE_ID = "youtube_music"
+        const val SPOTIFY_SOURCE_ID = "spotify"
+        const val SOURCE_RELEASE_BASE =
+            "https://github.com/JAHYNGROUPOFTRADERS/Gungun-Sources/releases/latest/download"
+        const val SPOTIFY_SOURCE_URL = "$SOURCE_RELEASE_BASE/spotify-source.eapk"
         private const val MAX_PACKAGE_BYTES = 50L * 1024L * 1024L
         private const val MAX_ARCHIVE_ENTRIES = 5_000
     }

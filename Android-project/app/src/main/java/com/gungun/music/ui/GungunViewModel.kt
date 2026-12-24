@@ -29,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -143,6 +144,7 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
     val onlineState: StateFlow<OnlineUiState> = _onlineState.asStateFlow()
 
     private var onlineSearchJob: Job? = null
+    private var pendingSpotifyLink: String? = null
 
     init {
         playerManager.connect()
@@ -354,6 +356,7 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
         val pending = _onlineState.value.pendingInstall ?: return
         _onlineState.update { it.copy(pendingInstall = null, message = "Adding source…") }
         viewModelScope.launch {
+            val pendingLink = pendingSpotifyLink
             extensionManager.installConfirmed(pending)
                 .onSuccess {
                     _onlineState.update {
@@ -363,13 +366,95 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
                             searchQuery = ""
                         )
                     }
-                    loadOnlineDiscovery()
+                    if (pendingLink != null) {
+                        pendingSpotifyLink = null
+                        _onlineState.update { it.copy(message = "Opening Spotify link…") }
+                        openSpotifyLinkNow(pendingLink)
+                    } else {
+                        loadOnlineDiscovery()
+                    }
                 }
                 .onFailure { error ->
+                    pendingSpotifyLink = null
                     _onlineState.update {
                         it.copy(message = "Install failed: ${error.message ?: "unknown error"}")
                     }
                 }
+        }
+    }
+
+    /** Opens a shared or clicked Spotify link inside Gungun with the Spotify source. */
+    fun openSpotifyLink(link: String) {
+        val trimmed = link.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            _onlineState.update { it.copy(message = "Opening Spotify link…") }
+            extensionManager.isInitialized.first { it }
+            val hasSpotify = extensionManager.extensions.value.any { it.id == ExtensionManager.SPOTIFY_SOURCE_ID }
+            if (!hasSpotify) {
+                pendingSpotifyLink = trimmed
+                _onlineState.update { it.copy(message = "Add the Spotify source to open this link.") }
+                extensionManager.downloadSourcePackage(ExtensionManager.SPOTIFY_SOURCE_URL)
+                    .onSuccess { pending ->
+                        _onlineState.update { it.copy(pendingInstall = pending, message = null) }
+                    }
+                    .onFailure { error ->
+                        pendingSpotifyLink = null
+                        _onlineState.update {
+                            it.copy(message = "Could not download the Spotify source: ${error.message ?: "unknown error"}")
+                        }
+                    }
+                return@launch
+            }
+            openSpotifyLinkNow(trimmed)
+        }
+    }
+
+    private suspend fun openSpotifyLinkNow(link: String) {
+        val sourceId = ExtensionManager.SPOTIFY_SOURCE_ID
+        _onlineState.update {
+            it.copy(
+                activeSourceId = sourceId,
+                trendingTracks = emptyList(),
+                trendingError = null,
+                searchTracks = emptyList(),
+                searchError = null
+            )
+        }
+        preferences.setActiveSourceId(sourceId)
+        when (val res = extensionManager.loadSourceLink(link, sourceId)) {
+            is OnlineResult.Success -> {
+                val content = res.data
+                loadOnlineDiscovery()
+                val source = extensionManager.extensions.value.firstOrNull { it.id == sourceId }
+                val needsSignIn = source?.supportsSignIn == true && source.signedInUserName.isNullOrBlank()
+                if (content.collection != null) {
+                    _onlineState.update {
+                        it.copy(
+                            selectedCollection = content.collection,
+                            collectionTracks = content.tracks,
+                            isLoadingCollection = false,
+                            message = if (needsSignIn) {
+                                "Sign in to Spotify from the Gungun header to play with your account."
+                            } else null
+                        )
+                    }
+                } else {
+                    _onlineState.update {
+                        it.copy(
+                            message = if (needsSignIn) {
+                                "Opened \"${content.title}\". Sign in to Spotify from the Gungun header to play."
+                            } else {
+                                "Playing \"${content.title}\" from Spotify."
+                            }
+                        )
+                    }
+                }
+                playTracks(content.tracks, 0, false)
+            }
+            is OnlineResult.Error -> {
+                _onlineState.update { it.copy(message = res.message) }
+            }
         }
     }
 
