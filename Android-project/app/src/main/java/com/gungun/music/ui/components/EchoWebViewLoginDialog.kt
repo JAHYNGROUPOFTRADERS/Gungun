@@ -75,24 +75,28 @@ fun EchoWebViewLoginDialog(
         val cm = CookieManager.getInstance()
         cm.flush()
         val direct = cm.getCookie(url).orEmpty()
-        if (url.contains("youtube.com", ignoreCase = true)) {
-            val ytMusic = cm.getCookie("https://music.youtube.com").orEmpty()
-            val ytRoot = cm.getCookie("https://www.youtube.com").orEmpty()
-            val merged = LinkedHashMap<String, String>()
-            for (chunk in listOf(ytRoot, ytMusic, direct)) {
-                chunk.split(";").forEach { pair ->
-                    val trimmed = pair.trim()
-                    val eq = trimmed.indexOf('=')
-                    if (eq > 0) {
-                        merged[trimmed.substring(0, eq).trim()] = trimmed.substring(eq + 1).trim()
-                    }
+        val relatedUrls = when {
+            url.contains("youtube.com", ignoreCase = true) ->
+                listOf("https://www.youtube.com", "https://music.youtube.com", url)
+            url.contains("spotify.com", ignoreCase = true) ->
+                listOf("https://accounts.spotify.com", "https://open.spotify.com", "https://www.spotify.com", url)
+            else -> return direct
+        }
+        val merged = LinkedHashMap<String, String>()
+        for (origin in relatedUrls) {
+            cm.getCookie(origin).orEmpty().split(";").forEach { pair ->
+                val trimmed = pair.trim()
+                val eq = trimmed.indexOf('=')
+                if (eq > 0) {
+                    merged[trimmed.substring(0, eq).trim()] = trimmed.substring(eq + 1).trim()
                 }
             }
-            if (merged.isNotEmpty()) {
-                return merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
-            }
         }
-        return direct
+        return if (merged.isNotEmpty()) {
+            merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        } else {
+            direct
+        }
     }
 
     fun tryComplete(view: WebView?, url: String, allowEval: Boolean) {

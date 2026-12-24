@@ -57,6 +57,9 @@ class EchoExtensionAdapter(
     val supportsWebViewLogin: Boolean
         get() = client is LoginClient.WebView
 
+    val supportsLibraryFeed: Boolean
+        get() = client is LibraryFeedClient
+
     // Keeps full Echo Track/Playlist/Album objects so loadTrack/loadTracks receive
     // the exact data and extras produced by the extension.
     private data class CachedStream(
@@ -104,12 +107,40 @@ class EchoExtensionAdapter(
         loginClient.setLoginUser(user)
         saveUser(user)
         if (user == null) {
-            // Wipe WebView session cookies on logout so credentials cannot linger.
-            runCatching {
-                val cm = CookieManager.getInstance()
-                cm.removeAllCookies(null)
-                cm.flush()
+            // Clear only this extension's WebView cookies on logout so other sources stay signed in.
+            clearScopedCookies()
+        }
+    }
+
+    private fun clearScopedCookies() {
+        runCatching {
+            val initialUrl = (client as? LoginClient.WebView)?.webViewRequest?.initialUrl?.url ?: return
+            val host = android.net.Uri.parse(initialUrl).host?.lowercase()?.takeIf { it.isNotBlank() } ?: return
+            val origins = buildSet {
+                add("https://$host")
+                when {
+                    host.contains("youtube.com") -> {
+                        add("https://music.youtube.com")
+                        add("https://www.youtube.com")
+                    }
+                    host.contains("spotify.com") -> {
+                        add("https://accounts.spotify.com")
+                        add("https://open.spotify.com")
+                        add("https://www.spotify.com")
+                    }
+                }
             }
+            val cm = CookieManager.getInstance()
+            for (origin in origins) {
+                val raw = cm.getCookie(origin).orEmpty()
+                raw.split(";").forEach { pair ->
+                    val name = pair.substringBefore('=').trim()
+                    if (name.isNotEmpty()) {
+                        cm.setCookie(origin, "$name=; Max-Age=0; Path=/")
+                    }
+                }
+            }
+            cm.flush()
         }
     }
 
@@ -318,7 +349,7 @@ class EchoExtensionAdapter(
         }
         val tracks = if (feed != null) {
             val tab = feed.notSortTabs.firstOrNull()
-            runCatching { feed.getPagedData(tab).pagedData.loadPage(null).data }.getOrDefault(emptyList())
+            loadAllPages(feed, tab, maxPages = 20)
         } else {
             emptyList()
         }
@@ -328,13 +359,32 @@ class EchoExtensionAdapter(
         }
     }
 
+    private suspend fun <T : Any> loadAllPages(
+        feed: Feed<T>,
+        tab: Tab?,
+        maxPages: Int
+    ): List<T> {
+        val data = runCatching { feed.getPagedData(tab) }.getOrNull() ?: return emptyList()
+        val result = ArrayList<T>()
+        val seenTokens = HashSet<String>()
+        var continuation: String? = null
+        repeat(maxPages) {
+            val page = runCatching { data.pagedData.loadPage(continuation) }.getOrNull() ?: return result
+            if (page.data.isEmpty()) return result
+            result += page.data
+            val next = page.continuation?.takeIf { it.isNotBlank() } ?: return result
+            if (!seenTokens.add(next)) return result
+            continuation = next
+        }
+        return result
+    }
+
     private suspend fun extractShelvesFromFeed(feed: Feed<Shelf>, limitPerShelf: Int): List<SourceShelf> {
         val shelves = ArrayList<SourceShelf>()
         val tabs = if (feed.notSortTabs.isEmpty()) listOf<Tab?>(null) else feed.notSortTabs.take(3)
         for (tab in tabs) {
-            val data = runCatching { feed.getPagedData(tab) }.getOrNull() ?: continue
-            val page = runCatching { data.pagedData.loadPage(null) }.getOrNull() ?: continue
-            for (shelf in page.data) {
+            val shelvesInTab = loadAllPages(feed, tab, maxPages = 5)
+            for (shelf in shelvesInTab) {
                 when (shelf) {
                     is Shelf.Lists.Tracks -> {
                         val tracks = shelf.list.take(limitPerShelf).map { t ->

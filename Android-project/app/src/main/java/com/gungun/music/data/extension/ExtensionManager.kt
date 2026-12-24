@@ -55,6 +55,7 @@ data class InstalledExtension(
     val fileName: String,
     val installedAtMs: Long,
     val supportsSignIn: Boolean = false,
+    val supportsLibrary: Boolean = false,
     val signedInUserName: String? = null
 )
 
@@ -128,6 +129,7 @@ class ExtensionManager(
                     }
                     active += entity.toInstalled(
                         supportsSignIn = (ext as? EchoExtensionAdapter)?.supportsWebViewLogin == true,
+                        supportsLibrary = (ext as? EchoExtensionAdapter)?.supportsLibraryFeed == true,
                         signedInUserName = user?.name?.takeIf { it.isNotBlank() }
                     )
                 }.onFailure {
@@ -195,7 +197,7 @@ class ExtensionManager(
             val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
             return PendingExtensionInstall(
                 id = manifest.id,
-                name = DISPLAY_NAME,
+                name = manifest.name,
                 version = manifest.version,
                 description = manifest.description,
                 entryClass = manifest.entryClass,
@@ -704,6 +706,7 @@ class ExtensionManager(
                 }
                 entity.toInstalled(
                     supportsSignIn = (ext as? EchoExtensionAdapter)?.supportsWebViewLogin == true,
+                    supportsLibrary = (ext as? EchoExtensionAdapter)?.supportsLibraryFeed == true,
                     signedInUserName = user?.name?.takeIf { it.isNotBlank() }
                 )
             }
@@ -763,16 +766,18 @@ class ExtensionManager(
 
     private fun ExtensionEntity.toInstalled(
         supportsSignIn: Boolean = false,
+        supportsLibrary: Boolean = false,
         signedInUserName: String? = null
     ) = InstalledExtension(
         id = id,
-        name = DISPLAY_NAME,
+        name = name,
         version = version,
         description = description,
         entryClass = entryClass,
         fileName = fileName,
         installedAtMs = installedAtMs,
         supportsSignIn = supportsSignIn,
+        supportsLibrary = supportsLibrary,
         signedInUserName = signedInUserName
     )
 

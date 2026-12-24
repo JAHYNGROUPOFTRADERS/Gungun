@@ -97,6 +97,7 @@ private const val SOURCE_RELEASE_BASE =
 private const val DOWNLOAD_SOURCE_URL = "$SOURCE_RELEASE_BASE/download-source.eapk"
 private const val YOUTUBE_SOURCE_URL = "$SOURCE_RELEASE_BASE/youtube-source.eapk"
 private const val JIOSAAVN_SOURCE_URL = "$SOURCE_RELEASE_BASE/jiosaavn-source.eapk"
+private const val SPOTIFY_SOURCE_URL = "$SOURCE_RELEASE_BASE/spotify-source.eapk"
 private const val SOURCE_REPO_DISPLAY = "github.com/JAHYNGROUPOFTRADERS/Gungun-Sources"
 
 private enum class YtFilterChip(val label: String) {
@@ -139,7 +140,8 @@ fun ExploreScreen(
     val hasSources = onlineState.extensions.isNotEmpty()
     val activeSource = onlineState.extensions.firstOrNull { it.id == onlineState.activeSourceId }
         ?: onlineState.extensions.firstOrNull()
-    val isYouTubeMode = activeSource?.id == ExtensionManager.YOUTUBE_SOURCE_ID
+    val isLibraryFeedMode = activeSource?.supportsLibrary == true ||
+        activeSource?.id == ExtensionManager.YOUTUBE_SOURCE_ID
 
     var showMenu by remember { mutableStateOf(false) }
     var showManageDialog by remember { mutableStateOf(false) }
@@ -316,12 +318,13 @@ fun ExploreScreen(
         }
     }
 
-    // Add source dialog — GitHub download links for the three sources.
+    // Add source dialog — GitHub download links for available sources.
     if (showAddSourceDialog) {
         val sources = listOf(
             Triple("Download source", "download-source.eapk", DOWNLOAD_SOURCE_URL),
             Triple("YouTube source", "youtube-source.eapk", YOUTUBE_SOURCE_URL),
-            Triple("JioSaavn source", "jiosaavn-source.eapk", JIOSAAVN_SOURCE_URL)
+            Triple("JioSaavn source", "jiosaavn-source.eapk", JIOSAAVN_SOURCE_URL),
+            Triple("Spotify source", "spotify-source.eapk", SPOTIFY_SOURCE_URL)
         )
         AlertDialog(
             onDismissRequest = { showAddSourceDialog = false },
@@ -715,7 +718,7 @@ fun ExploreScreen(
         // ------------------------------------------------------------------
         // TWO DISTINCT DESIGNS BASED ON ACTIVE SOURCE
         // ------------------------------------------------------------------
-        if (isYouTubeMode) {
+        if (isLibraryFeedMode) {
             // === YOUTUBE MUSIC DESIGN (Built from scratch) ===
             item {
                 LazyRow(
