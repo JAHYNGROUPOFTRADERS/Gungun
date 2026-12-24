@@ -54,6 +54,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.gungun.music.domain.model.Track
 import com.gungun.music.ui.GungunViewModel
+import com.gungun.music.ui.components.EchoWebViewLoginDialog
 import com.gungun.music.ui.components.GungunBackground
 import com.gungun.music.ui.components.GungunBottomNavBar
 import com.gungun.music.ui.components.GungunMiniPlayer
@@ -127,6 +128,7 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
     val playlists by viewModel.playlists.collectAsState()
     val totalSizeBytes by viewModel.totalSizeBytes.collectAsState()
     val onlineState by viewModel.onlineState.collectAsState()
+    val loginRequest by viewModel.loginRequest.collectAsState()
 
     val darkTheme = when (settings.themeMode) {
         GungunThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -401,6 +403,21 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
                         },
                         onSetSleepTimer = viewModel::setSleepTimer,
                         onSetPlaybackSpeed = viewModel::setPlaybackSpeed
+                    )
+                }
+
+                // Automatic sign-in dialog (opened from a Spotify link or library prompt).
+                loginRequest?.let { req ->
+                    EchoWebViewLoginDialog(
+                        title = req.title,
+                        request = req.request,
+                        onSuccess = { user ->
+                            viewModel.completeSourceLogin(req.sourceId, user)
+                        },
+                        onDismiss = { viewModel.dismissSourceLogin() },
+                        onError = { msg ->
+                            viewModel.reportSourceLoginError(req.sourceId, msg)
+                        }
                     )
                 }
             }

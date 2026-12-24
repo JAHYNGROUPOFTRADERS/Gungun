@@ -99,6 +99,13 @@ fun EchoWebViewLoginDialog(
         }
     }
 
+    fun needsMoreCookies(url: String, cookie: String): Boolean {
+        if (url.contains("spotify.com", ignoreCase = true)) {
+            return !cookie.contains("sp_dc")
+        }
+        return cookie.isBlank()
+    }
+
     fun tryComplete(view: WebView?, url: String, allowEval: Boolean) {
         if (completed || inFlight) return
         if (!request.stopUrlRegex.containsMatchIn(url)) return
@@ -110,9 +117,22 @@ fun EchoWebViewLoginDialog(
         when (request) {
             is WebViewRequest.Cookie -> {
                 scope.launch {
-                    // Brief pause allows Google/YouTube Set-Cookie headers to flush into CookieManager.
+                    // Brief pause allows Set-Cookie headers to flush into CookieManager.
                     delay(250L)
-                    val cookie = collectCookieString(url)
+                    var cookie = collectCookieString(url)
+                    var attempts = 0
+                    while (needsMoreCookies(url, cookie) && attempts < 12) {
+                        delay(250L)
+                        cookie = collectCookieString(url)
+                        attempts++
+                    }
+                    if (needsMoreCookies(url, cookie)) {
+                        // Login is not finished yet (for example a public Spotify page before sign-in).
+                        // Keep the dialog open and wait for a later navigation with the real cookie.
+                        inFlight = false
+                        completingSignIn = false
+                        return@launch
+                    }
                     val res = runCatching {
                         withContext(Dispatchers.IO) { request.onStop(netReq, cookie) }
                     }
@@ -231,6 +251,14 @@ fun EchoWebViewLoginDialog(
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.setSupportMultipleWindows(false)
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            val initialUserAgent = request.initialUrl.headers.entries
+                                .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
+                                ?.value
+                            if (!initialUserAgent.isNullOrBlank()) {
+                                settings.userAgentString = initialUserAgent
+                            }
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
@@ -299,7 +327,10 @@ fun EchoWebViewLoginDialog(
                                 }
                             }
 
-                            loadUrl(request.initialUrl.url, request.initialUrl.headers)
+                            val extraHeaders = request.initialUrl.headers.filterKeys {
+                                !it.equals("User-Agent", ignoreCase = true)
+                            }
+                            loadUrl(request.initialUrl.url, extraHeaders)
                         }
                     }
                 )

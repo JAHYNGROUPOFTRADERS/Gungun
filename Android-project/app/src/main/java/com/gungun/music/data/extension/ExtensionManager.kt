@@ -23,6 +23,7 @@ import dalvik.system.DexClassLoader
 import dev.brahmkshatriya.echo.common.clients.DownloadClient
 import dev.brahmkshatriya.echo.common.clients.ExtensionClient
 import dev.brahmkshatriya.echo.common.clients.HomeFeedClient
+import dev.brahmkshatriya.echo.common.helpers.ClientException
 import dev.brahmkshatriya.echo.common.helpers.WebViewRequest
 import dev.brahmkshatriya.echo.common.models.DownloadContext
 import dev.brahmkshatriya.echo.common.models.Progress
@@ -332,7 +333,7 @@ class ExtensionManager(
             if (tracks.isEmpty() && lastError != null) {
                 OnlineResult.Error(
                     message = lastError.message ?: "Could not load trending tracks.",
-                    kind = OnlineErrorKind.UNAVAILABLE,
+                    kind = classifyError(lastError),
                     cause = lastError
                 )
             } else {
@@ -356,7 +357,7 @@ class ExtensionManager(
             if (tracks.isEmpty() && lastError != null) {
                 OnlineResult.Error(
                     message = lastError.message ?: "Search failed.",
-                    kind = OnlineErrorKind.UNAVAILABLE,
+                    kind = classifyError(lastError),
                     cause = lastError
                 )
             } else {
@@ -368,17 +369,22 @@ class ExtensionManager(
         return (loaded[sourceId] as? EchoExtensionAdapter)?.getWebViewLoginRequest()
     }
 
-    suspend fun completeLogin(sourceId: String, user: User) {
+    suspend fun completeLogin(sourceId: String, user: User): Result<Unit> =
         withContext(Dispatchers.IO) {
-            (loaded[sourceId] as? EchoExtensionAdapter)?.setLoginUser(user)
-            publish()
+            runCatching {
+                val adapter = loaded[sourceId] as? EchoExtensionAdapter
+                    ?: error("The source is not available.")
+                adapter.setLoginUser(user)
+                publish()
+            }
         }
-    }
 
     suspend fun signOut(sourceId: String) {
         withContext(Dispatchers.IO) {
-            (loaded[sourceId] as? EchoExtensionAdapter)?.setLoginUser(null)
-            publish()
+            runCatching {
+                (loaded[sourceId] as? EchoExtensionAdapter)?.setLoginUser(null)
+                publish()
+            }
         }
     }
 
@@ -613,7 +619,7 @@ class ExtensionManager(
                 onFailure = {
                     OnlineResult.Error(
                         message = it.message ?: "Could not load playlist tracks.",
-                        kind = OnlineErrorKind.UNAVAILABLE,
+                        kind = classifyError(it),
                         cause = it
                     )
                 }
@@ -641,14 +647,27 @@ class ExtensionManager(
             }.fold(
                 onSuccess = { OnlineResult.Success(it) },
                 onFailure = {
+                    val kind = classifyError(it)
                     OnlineResult.Error(
-                        message = it.message ?: "Could not open this link.",
-                        kind = OnlineErrorKind.UNAVAILABLE,
+                        message = if (kind == OnlineErrorKind.UNAUTHORIZED) {
+                            "Sign in to Spotify to open this link."
+                        } else {
+                            it.message ?: "Could not open this link."
+                        },
+                        kind = kind,
                         cause = it
                     )
                 }
             )
         }
+
+    private fun classifyError(t: Throwable?): OnlineErrorKind {
+        if (t == null) return OnlineErrorKind.UNAVAILABLE
+        val auth = generateSequence(t) { it.cause }.any {
+            it is ClientException.LoginRequired || it is ClientException.Unauthorized
+        }
+        return if (auth) OnlineErrorKind.UNAUTHORIZED else OnlineErrorKind.UNAVAILABLE
+    }
 
     /** Follows short-link redirects (spotify.link) to the final URL. */
     private fun resolveRedirects(url: String): String {

@@ -20,6 +20,7 @@ import dev.brahmkshatriya.echo.common.clients.LoginClient
 import dev.brahmkshatriya.echo.common.clients.PlaylistClient
 import dev.brahmkshatriya.echo.common.clients.SearchFeedClient
 import dev.brahmkshatriya.echo.common.clients.TrackClient
+import dev.brahmkshatriya.echo.common.helpers.ClientException
 import dev.brahmkshatriya.echo.common.helpers.WebViewRequest
 import dev.brahmkshatriya.echo.common.models.Album
 import dev.brahmkshatriya.echo.common.models.Artist
@@ -361,17 +362,27 @@ class EchoExtensionAdapter(
         }
     }
 
+    private fun Throwable.isAuthError(): Boolean = generateSequence(this) { it.cause }.any {
+        it is ClientException.LoginRequired || it is ClientException.Unauthorized
+    }
+
     private suspend fun <T : Any> loadAllPages(
         feed: Feed<T>,
         tab: Tab?,
         maxPages: Int
     ): List<T> {
-        val data = runCatching { feed.getPagedData(tab) }.getOrNull() ?: return emptyList()
+        val data = runCatching { feed.getPagedData(tab) }.getOrElse { t ->
+            if (t.isAuthError()) throw t
+            return emptyList()
+        }
         val result = ArrayList<T>()
         val seenTokens = HashSet<String>()
         var continuation: String? = null
         repeat(maxPages) {
-            val page = runCatching { data.pagedData.loadPage(continuation) }.getOrNull() ?: return result
+            val page = runCatching { data.pagedData.loadPage(continuation) }.getOrElse { t ->
+                if (t.isAuthError()) throw t
+                return result
+            }
             if (page.data.isEmpty()) return result
             result += page.data
             val next = page.continuation?.takeIf { it.isNotBlank() } ?: return result
@@ -398,7 +409,10 @@ class EchoExtensionAdapter(
                 val trackClient = client as? TrackClient ?: return null
                 val loaded = runCatching {
                     trackClient.loadTrack(EchoTrack(id = uri, title = ""), isDownload = false)
-                }.getOrNull() ?: return null
+                }.getOrElse { t ->
+                    if (t.isAuthError()) throw t
+                    return null
+                }
                 echoTrackCache[loaded.id] = loaded
                 null to listOf(toGungunTrack(loaded))
             }
@@ -406,7 +420,10 @@ class EchoExtensionAdapter(
                 val playlistClient = client as? PlaylistClient ?: return null
                 val fallbackTitle = if (type == "collection") "Liked Songs" else "Spotify Playlist"
                 val stub = Playlist(id = uri, title = fallbackTitle, isEditable = false)
-                val loaded = runCatching { playlistClient.loadPlaylist(stub) }.getOrDefault(stub)
+                val loaded = runCatching { playlistClient.loadPlaylist(stub) }.getOrElse { t ->
+                    if (t.isAuthError()) throw t
+                    stub
+                }
                 echoPlaylistCache[loaded.id] = loaded
                 val feed = playlistClient.loadTracks(loaded)
                 val echoTracks = if (feed != null) {
@@ -432,7 +449,10 @@ class EchoExtensionAdapter(
             "album" -> {
                 val albumClient = client as? AlbumClient ?: return null
                 val stub = Album(id = uri, title = "")
-                val loaded = runCatching { albumClient.loadAlbum(stub) }.getOrDefault(stub)
+                val loaded = runCatching { albumClient.loadAlbum(stub) }.getOrElse { t ->
+                    if (t.isAuthError()) throw t
+                    stub
+                }
                 echoAlbumCache[loaded.id] = loaded
                 val feed = albumClient.loadTracks(loaded)
                 val echoTracks = if (feed != null) {

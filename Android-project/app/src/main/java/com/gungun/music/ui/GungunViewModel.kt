@@ -16,6 +16,7 @@ import com.gungun.music.domain.model.AlbumInfo
 import com.gungun.music.domain.model.AppSettings
 import com.gungun.music.domain.model.ArtistInfo
 import com.gungun.music.domain.model.FolderInfo
+import com.gungun.music.domain.model.OnlineErrorKind
 import com.gungun.music.domain.model.OnlineResult
 import com.gungun.music.domain.model.PlaybackState
 import com.gungun.music.domain.model.PlaylistInfo
@@ -56,6 +57,12 @@ data class OnlineUiState(
     val pendingInstall: PendingExtensionInstall? = null,
     val downloadAvailable: Boolean = false,
     val message: String? = null
+)
+
+data class SourceLoginRequest(
+    val sourceId: String,
+    val title: String,
+    val request: WebViewRequest<List<User>>
 )
 
 class GungunViewModel(application: Application) : AndroidViewModel(application) {
@@ -145,6 +152,10 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
 
     private var onlineSearchJob: Job? = null
     private var pendingSpotifyLink: String? = null
+    private var spotifyLoginPrompted = false
+
+    private val _loginRequest = MutableStateFlow<SourceLoginRequest?>(null)
+    val loginRequest: StateFlow<SourceLoginRequest?> = _loginRequest.asStateFlow()
 
     init {
         playerManager.connect()
@@ -226,6 +237,18 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
 
     fun loadOnlineDiscovery() {
         val activeId = _onlineState.value.activeSourceId
+        val activeSource = extensionManager.extensions.value.firstOrNull { it.id == activeId }
+            ?: _onlineState.value.extensions.firstOrNull { it.id == activeId }
+        val spotifyNeedsLogin = activeId == ExtensionManager.SPOTIFY_SOURCE_ID &&
+            activeSource?.supportsSignIn == true &&
+            activeSource.signedInUserName.isNullOrBlank()
+        if (spotifyNeedsLogin && !spotifyLoginPrompted) {
+            spotifyLoginPrompted = requestSourceLogin(
+                sourceId = ExtensionManager.SPOTIFY_SOURCE_ID,
+                title = "Sign in to Spotify",
+                message = "Sign in to Spotify to load your playlists and Recently Played."
+            )
+        }
         _onlineState.update {
             it.copy(
                 isLoadingTrending = true,
@@ -258,14 +281,46 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
                         trendingError = null
                     )
                 }
-                is OnlineResult.Error -> _onlineState.update {
-                    it.copy(
-                        trendingTracks = emptyList(),
-                        homeShelves = emptyList(),
-                        libraryShelves = libShelves,
-                        isLoadingTrending = false,
-                        trendingError = res.message
-                    )
+                is OnlineResult.Error -> {
+                    val authProblem = spotifyNeedsLogin || res.kind == OnlineErrorKind.UNAUTHORIZED
+                    if (authProblem) {
+                        if (!spotifyLoginPrompted) {
+                            spotifyLoginPrompted = requestSourceLogin(
+                                sourceId = ExtensionManager.SPOTIFY_SOURCE_ID,
+                                title = "Sign in to Spotify",
+                                message = "Sign in to Spotify to load your playlists and Recently Played."
+                            )
+                        }
+                        _onlineState.update {
+                            it.copy(
+                                trendingTracks = emptyList(),
+                                homeShelves = emptyList(),
+                                libraryShelves = libShelves,
+                                isLoadingTrending = false,
+                                trendingError = null
+                            )
+                        }
+                    } else if (libShelves.isNotEmpty()) {
+                        _onlineState.update {
+                            it.copy(
+                                trendingTracks = emptyList(),
+                                homeShelves = emptyList(),
+                                libraryShelves = libShelves,
+                                isLoadingTrending = false,
+                                trendingError = null
+                            )
+                        }
+                    } else {
+                        _onlineState.update {
+                            it.copy(
+                                trendingTracks = emptyList(),
+                                homeShelves = emptyList(),
+                                libraryShelves = libShelves,
+                                isLoadingTrending = false,
+                                trendingError = res.message
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -406,6 +461,20 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 return@launch
             }
+            val source = extensionManager.extensions.value.firstOrNull {
+                it.id == ExtensionManager.SPOTIFY_SOURCE_ID
+            }
+            if (source?.supportsSignIn == true && source.signedInUserName.isNullOrBlank()) {
+                pendingSpotifyLink = trimmed
+                if (requestSourceLogin(
+                        sourceId = ExtensionManager.SPOTIFY_SOURCE_ID,
+                        title = "Sign in to Spotify",
+                        message = "Sign in to Spotify to open this link."
+                    )
+                ) {
+                    return@launch
+                }
+            }
             openSpotifyLinkNow(trimmed)
         }
     }
@@ -422,37 +491,51 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         preferences.setActiveSourceId(sourceId)
+        val source = extensionManager.extensions.value.firstOrNull { it.id == sourceId }
+        if (source?.supportsSignIn == true && source.signedInUserName.isNullOrBlank()) {
+            pendingSpotifyLink = link
+            _onlineState.update { it.copy(message = "Sign in to Spotify to open this link.") }
+            if (requestSourceLogin(
+                    sourceId = sourceId,
+                    title = "Sign in to Spotify",
+                    message = "Sign in to Spotify to open this link."
+                )
+            ) {
+                return
+            }
+        }
         when (val res = extensionManager.loadSourceLink(link, sourceId)) {
             is OnlineResult.Success -> {
                 val content = res.data
                 loadOnlineDiscovery()
-                val source = extensionManager.extensions.value.firstOrNull { it.id == sourceId }
-                val needsSignIn = source?.supportsSignIn == true && source.signedInUserName.isNullOrBlank()
                 if (content.collection != null) {
                     _onlineState.update {
                         it.copy(
                             selectedCollection = content.collection,
                             collectionTracks = content.tracks,
                             isLoadingCollection = false,
-                            message = if (needsSignIn) {
-                                "Sign in to Spotify from the Gungun header to play with your account."
-                            } else null
+                            message = null
                         )
                     }
                 } else {
                     _onlineState.update {
-                        it.copy(
-                            message = if (needsSignIn) {
-                                "Opened \"${content.title}\". Sign in to Spotify from the Gungun header to play."
-                            } else {
-                                "Playing \"${content.title}\" from Spotify."
-                            }
-                        )
+                        it.copy(message = "Playing \"${content.title}\" from Spotify.")
                     }
                 }
                 playTracks(content.tracks, 0, false)
             }
             is OnlineResult.Error -> {
+                if (res.kind == OnlineErrorKind.UNAUTHORIZED) {
+                    pendingSpotifyLink = link
+                    if (requestSourceLogin(
+                            sourceId = sourceId,
+                            title = "Sign in to Spotify",
+                            message = "Sign in to Spotify to open this link."
+                        )
+                    ) {
+                        return
+                    }
+                }
                 _onlineState.update { it.copy(message = res.message) }
             }
         }
@@ -632,11 +715,53 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
     fun getWebViewLoginRequest(sourceId: String): WebViewRequest<List<User>>? =
         extensionManager.getWebViewLoginRequest(sourceId)
 
+    fun requestSourceLogin(
+        sourceId: String = ExtensionManager.SPOTIFY_SOURCE_ID,
+        title: String = "Sign in",
+        message: String? = null
+    ): Boolean {
+        val req = extensionManager.getWebViewLoginRequest(sourceId) ?: return false
+        _loginRequest.value = SourceLoginRequest(sourceId, title, req)
+        if (message != null) {
+            _onlineState.update { it.copy(message = message) }
+        }
+        return true
+    }
+
+    fun dismissSourceLogin() {
+        _loginRequest.value = null
+        pendingSpotifyLink = null
+        _onlineState.update { it.copy(message = null) }
+    }
+
+    fun reportSourceLoginError(sourceId: String, message: String) {
+        _loginRequest.value = null
+        pendingSpotifyLink = null
+        _onlineState.update { it.copy(message = "Sign-in failed: $message") }
+    }
+
     fun completeSourceLogin(sourceId: String, user: User) {
         viewModelScope.launch {
-            extensionManager.completeLogin(sourceId, user)
-            _onlineState.update { it.copy(message = "Signed in as ${user.name.ifBlank { "account" }}.") }
-            if (_onlineState.value.activeSourceId == sourceId) {
+            _loginRequest.value = null
+            val result = extensionManager.completeLogin(sourceId, user)
+            if (result.isFailure) {
+                pendingSpotifyLink = null
+                _onlineState.update {
+                    it.copy(message = "Sign-in failed: ${result.exceptionOrNull()?.message ?: "unknown error"}")
+                }
+                return@launch
+            }
+            _onlineState.update {
+                it.copy(
+                    extensions = extensionManager.extensions.value,
+                    message = "Signed in as ${user.name.ifBlank { "account" }}."
+                )
+            }
+            val pending = pendingSpotifyLink
+            if (sourceId == ExtensionManager.SPOTIFY_SOURCE_ID && pending != null) {
+                pendingSpotifyLink = null
+                openSpotifyLinkNow(pending)
+            } else if (_onlineState.value.activeSourceId == sourceId) {
                 loadOnlineDiscovery()
             }
         }
@@ -645,6 +770,7 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
     fun signOutSource(sourceId: String) {
         viewModelScope.launch {
             extensionManager.signOut(sourceId)
+            spotifyLoginPrompted = false
             _onlineState.update { it.copy(message = "Signed out.") }
             if (_onlineState.value.activeSourceId == sourceId) {
                 loadOnlineDiscovery()
