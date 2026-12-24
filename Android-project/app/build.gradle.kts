@@ -6,14 +6,18 @@ plugins {
 
 android {
     namespace = "com.gungun.music"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
 
     defaultConfig {
         applicationId = "com.gungun.music"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.0.7"
+        versionCode = 7
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
