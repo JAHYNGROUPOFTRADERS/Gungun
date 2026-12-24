@@ -27,19 +27,19 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.gungun.music.domain.model.AppSettings
 import com.gungun.music.ui.components.GlassButton
 import com.gungun.music.ui.components.GlassCard
+import com.gungun.music.ui.components.LiquidGlassSlider
 import com.gungun.music.ui.theme.GungunAccentPreset
 import com.gungun.music.ui.theme.GungunGlassStyle
 import com.gungun.music.ui.theme.GungunMonoStyle
@@ -86,11 +86,18 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(GungunSpacing.md)
     ) {
         item {
-            Text(
-                text = "Settings",
-                style = MaterialTheme.typography.displayLarge,
-                color = palette.primaryText
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Settings",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = palette.primaryText
+                )
+                Text(
+                    text = "Shape the glass, sound and library.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.secondaryText
+                )
+            }
         }
 
         // Appearance
@@ -177,7 +184,7 @@ fun SettingsScreen(
 
         // Liquid Glass Controls
         item {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
+            GlassCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
                 Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -188,8 +195,42 @@ fun SettingsScreen(
                         Text(
                             text = "${(settings.glassIntensity * 100).toInt()}%",
                             style = GungunMonoStyle,
-                            color = palette.primaryText
+                            color = palette.onAccent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(GungunRadii.pill))
+                                .background(palette.accent)
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
                         )
+                    }
+                    // Live glass preview
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(GungunRadii.lg))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.14f + 0.14f * settings.glassIntensity),
+                                        palette.surfaceGlassElevated
+                                    )
+                                )
+                            )
+                            .border(1.dp, palette.glassBorderStrong, RoundedCornerShape(GungunRadii.lg))
+                            .padding(horizontal = GungunSpacing.sm, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(GungunSpacing.sm)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(palette.accent, palette.orbSecondary)))
+                                .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Liquid Glass preview", style = MaterialTheme.typography.labelLarge, color = palette.primaryText)
+                            Text("Frosted depth, specular light and soft glow.", style = MaterialTheme.typography.bodySmall, color = palette.secondaryText)
+                        }
                     }
                     Text(
                         text = "Choose Frosted or full Transparent Liquid Glass for both black and white themes.",
@@ -228,15 +269,10 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    Slider(
+                    LiquidGlassSlider(
                         value = settings.glassIntensity,
                         onValueChange = onSetGlassIntensity,
-                        valueRange = 0f..1f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.accent,
-                            activeTrackColor = palette.accent,
-                            inactiveTrackColor = palette.divider
-                        )
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),

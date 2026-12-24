@@ -125,6 +125,34 @@ fun GungunBackground(
                 radius = w * 0.85f,
                 center = Offset(w * 0.24f, h * 0.84f)
             )
+            // Soft diagonal glass light streak
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (palette.isDark) 0.045f else 0.12f),
+                        Color.Transparent
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(w * 0.85f, h * 0.55f)
+                ),
+                topLeft = Offset.Zero,
+                size = size
+            )
+            // Bottom vignette for depth
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        (if (palette.isDark) Color.Black else Color(0xFF15161A)).copy(
+                            alpha = if (palette.isDark) 0.34f else 0.07f
+                        )
+                    ),
+                    startY = h * 0.55f,
+                    endY = h
+                ),
+                topLeft = Offset(0f, 0f),
+                size = size
+            )
         }
         content()
     }
@@ -154,13 +182,13 @@ fun GlassCard(
         if (palette.isDark) {
             Color.White.copy(alpha = (if (elevated) 0.10f else 0.055f) + 0.05f * glass)
         } else {
-            Color.White.copy(alpha = (if (elevated) 0.34f else 0.22f) + 0.18f * glass)
+            Color.White.copy(alpha = (if (elevated) 0.36f else 0.24f) + 0.18f * glass)
         }
     } else {
         if (palette.isDark) {
-            Color.White.copy(alpha = (if (elevated) 0.14f else 0.08f) + 0.12f * glass)
+            Color.White.copy(alpha = (if (elevated) 0.16f else 0.09f) + 0.12f * glass)
         } else {
-            Color.White.copy(alpha = (if (elevated) 0.62f else 0.44f) + 0.28f * glass)
+            Color.White.copy(alpha = (if (elevated) 0.66f else 0.46f) + 0.26f * glass)
         }
     }
     val bottomFill = if (elevated) palette.surfaceGlassElevated else palette.surfaceGlass
@@ -171,6 +199,11 @@ fun GlassCard(
             palette.glassBorder.copy(alpha = palette.glassBorder.alpha * 0.65f)
         )
     )
+    val specularAlpha = if (palette.isDark) {
+        (if (elevated) 0.16f else 0.10f) + 0.06f * glass
+    } else {
+        (if (elevated) 0.55f else 0.38f) + 0.12f * glass
+    }
 
     Box(
         modifier = modifier
@@ -178,10 +211,10 @@ fun GlassCard(
             .then(
                 if (elevated && !isClear) {
                     Modifier.shadow(
-                        elevation = 16.dp,
+                        elevation = 18.dp,
                         shape = shape,
-                        ambientColor = palette.orbPrimary.copy(alpha = if (palette.isDark) 0.28f else 0.22f),
-                        spotColor = palette.orbSecondary.copy(alpha = if (palette.isDark) 0.30f else 0.24f)
+                        ambientColor = palette.orbPrimary.copy(alpha = if (palette.isDark) 0.30f else 0.22f),
+                        spotColor = palette.orbSecondary.copy(alpha = if (palette.isDark) 0.32f else 0.24f)
                     )
                 } else {
                     Modifier
@@ -209,9 +242,28 @@ fun GlassCard(
                     Modifier
                 }
             )
-            .padding(contentPadding),
-        content = content
-    )
+    ) {
+        // Top-left specular sheen that gives the panel a real glass feel
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = specularAlpha),
+                            Color.Transparent,
+                            Color.Transparent
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(900f, 620f)
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier.padding(contentPadding),
+            content = content
+        )
+    }
 }
 
 @Composable
@@ -232,16 +284,39 @@ fun GlassButton(
         label = "glassButtonScale"
     )
     val shape = RoundedCornerShape(GungunRadii.pill)
-    val bg = if (primary) palette.accent else palette.surfaceGlassElevated
+    val bgBrush = if (primary) {
+        Brush.linearGradient(
+            colors = listOf(palette.accent, palette.orbSecondary.copy(alpha = 0.92f).compositeOverSafe(palette.accent))
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.62f).compositeOverSafe(palette.surfaceGlassElevated),
+                palette.surfaceGlassElevated
+            )
+        )
+    }
     val fg = if (primary) palette.onAccent else palette.primaryText
-    val border = if (primary) Color.Transparent else palette.glassBorderStrong
+    val border = if (primary) Color.White.copy(alpha = 0.42f) else palette.glassBorderStrong
 
     Row(
         modifier = modifier
             .scale(scale)
             .height(GungunSpacing.minTouch)
+            .then(
+                if (primary) {
+                    Modifier.shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        ambientColor = palette.accent.copy(alpha = 0.45f),
+                        spotColor = palette.orbSecondary.copy(alpha = 0.50f)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clip(shape)
-            .background(bg)
+            .background(bgBrush)
             .border(1.dp, border, shape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = GungunSpacing.lg),
@@ -316,8 +391,8 @@ fun GlassIconButton(
                     Modifier.shadow(
                         elevation = 10.dp,
                         shape = CircleShape,
-                        ambientColor = palette.orbPrimary.copy(alpha = 0.24f),
-                        spotColor = palette.orbSecondary.copy(alpha = 0.28f)
+                        ambientColor = palette.orbPrimary.copy(alpha = 0.28f),
+                        spotColor = palette.orbSecondary.copy(alpha = 0.32f)
                     )
                 } else {
                     Modifier
@@ -352,7 +427,11 @@ fun AlbumArtwork(
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    colors = listOf(palette.surfaceHigh, palette.surfaceCard)
+                    colors = listOf(
+                        palette.accent.copy(alpha = 0.22f),
+                        palette.surfaceHigh,
+                        palette.surfaceCard
+                    )
                 )
             )
             .border(1.dp, palette.glassBorder, shape),
@@ -361,7 +440,7 @@ fun AlbumArtwork(
         Icon(
             imageVector = Icons.Rounded.MusicNote,
             contentDescription = null,
-            tint = palette.accent.copy(alpha = 0.65f),
+            tint = palette.accent.copy(alpha = 0.70f),
             modifier = Modifier.size(24.dp)
         )
         if (!artworkUri.isNullOrBlank()) {
@@ -412,14 +491,30 @@ fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.primaryText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(18.dp)
+                    .clip(RoundedCornerShape(GungunRadii.pill))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(palette.accent, palette.orbSecondary)
+                        )
+                    )
+            )
+            Spacer(modifier = Modifier.width(GungunSpacing.xs))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = palette.primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (actionLabel != null && onActionClick != null) {
             Text(
                 text = actionLabel,
@@ -427,8 +522,10 @@ fun SectionHeader(
                 color = palette.accent,
                 modifier = Modifier
                     .clip(RoundedCornerShape(GungunRadii.pill))
+                    .background(palette.accent.copy(alpha = 0.10f))
+                    .border(1.dp, palette.accent.copy(alpha = 0.22f), RoundedCornerShape(GungunRadii.pill))
                     .clickable(onClick = onActionClick)
-                    .padding(horizontal = GungunSpacing.xs, vertical = GungunSpacing.xxs)
+                    .padding(horizontal = GungunSpacing.sm, vertical = 4.dp)
             )
         }
     }
@@ -452,21 +549,23 @@ fun SongListItem(
     val bgBrush = if (isCurrent) {
         Brush.linearGradient(
             listOf(
-                palette.accent.copy(alpha = if (palette.isDark) 0.20f else 0.16f),
+                palette.accent.copy(alpha = if (palette.isDark) 0.22f else 0.16f),
                 palette.surfaceGlassElevated
             )
         )
     } else {
-        Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+        Brush.linearGradient(listOf(palette.surfaceGlass, palette.surfaceGlass.copy(alpha = 0.55f)))
     }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = GungunSpacing.xs, vertical = 2.dp)
+            .padding(horizontal = GungunSpacing.xs, vertical = 3.dp)
             .clip(shape)
             .background(bgBrush)
-            .then(
-                if (isCurrent) Modifier.border(0.9.dp, palette.accent.copy(alpha = 0.42f), shape) else Modifier
+            .border(
+                width = if (isCurrent) 1.dp else 0.8.dp,
+                color = if (isCurrent) palette.accent.copy(alpha = 0.48f) else palette.glassBorder.copy(alpha = palette.glassBorder.alpha * 0.65f),
+                shape = shape
             )
             .clickable(onClick = onClick)
             .padding(horizontal = GungunSpacing.sm, vertical = 9.dp),
@@ -483,8 +582,8 @@ fun SongListItem(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(GungunRadii.sm))
-                        .background(Color.Black.copy(alpha = 0.48f)),
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.Black.copy(alpha = 0.50f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -509,7 +608,7 @@ fun SongListItem(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "${track.artist} · ${track.album}",
+                text = if (track.album.isNotBlank()) "${track.artist} · ${track.album}" else track.artist,
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.secondaryText,
                 maxLines = 1,
@@ -594,23 +693,30 @@ fun EmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
+                .size(72.dp)
                 .clip(CircleShape)
-                .background(palette.surfaceGlassElevated)
-                .border(1.dp, palette.glassBorder, CircleShape),
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            palette.accent.copy(alpha = 0.20f),
+                            palette.surfaceGlassElevated
+                        )
+                    )
+                )
+                .border(1.dp, palette.glassBorderStrong, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = palette.accent,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(30.dp)
             )
         }
         Spacer(modifier = Modifier.height(GungunSpacing.md))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineMedium,
             color = palette.primaryText,
             textAlign = TextAlign.Center
         )
@@ -683,4 +789,15 @@ fun formatDurationMs(durationMs: Long): String {
     } else {
         String.format(Locale.US, "%d:%02d", minutes, seconds)
     }
+}
+
+internal fun Color.compositeOverSafe(background: Color): Color {
+    val a = this.alpha
+    val inv = 1f - a
+    return Color(
+        red = this.red * a + background.red * inv,
+        green = this.green * a + background.green * inv,
+        blue = this.blue * a + background.blue * inv,
+        alpha = (a + background.alpha * inv).coerceIn(0f, 1f)
+    )
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -66,6 +67,12 @@ fun AccountScreen(
 
     val displayName = settings.userName.ifBlank { "Music Lover" }
     val initial = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "G"
+    val context = LocalContext.current
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "2.0.4"
+    }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = palette.accent,
@@ -261,7 +268,7 @@ fun AccountScreen(
                                 color = palette.accent
                             )
                             Text(
-                                text = "Version 1.0.0",
+                                text = "Version $versionName",
                                 style = GungunMonoStyle,
                                 color = palette.secondaryText
                             )

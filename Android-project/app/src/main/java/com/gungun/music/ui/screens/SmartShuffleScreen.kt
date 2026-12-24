@@ -17,9 +17,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +29,7 @@ import com.gungun.music.domain.model.ShuffleMode
 import com.gungun.music.ui.components.GlassButton
 import com.gungun.music.ui.components.GlassCard
 import com.gungun.music.ui.components.GlassIconButton
+import com.gungun.music.ui.components.LiquidGlassSlider
 import com.gungun.music.ui.components.GungunBackground
 import com.gungun.music.ui.theme.GungunMonoStyle
 import com.gungun.music.ui.theme.GungunSpacing
@@ -106,14 +106,11 @@ fun SmartShuffleScreen(
                                 Text("Avoid recently played", style = MaterialTheme.typography.bodyMedium, color = palette.primaryText)
                                 Text("${settings.avoidRecentHours}h", style = GungunMonoStyle, color = palette.accent)
                             }
-                            Slider(
+                            LiquidGlassSlider(
                                 value = settings.avoidRecentHours.toFloat(),
-                                onValueChange = { onSetAvoidRecentHours(it.toInt()) },
+                                onValueChange = { onSetAvoidRecentHours(it.toInt().coerceIn(1, 72)) },
                                 valueRange = 1f..72f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = palette.accent,
-                                    activeTrackColor = palette.accent
-                                )
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                         SettingSwitchRow("Artist & album spacing", settings.artistSpacingEnabled, onSetArtistSpacing)
@@ -196,6 +193,17 @@ fun SettingSwitchRow(
             color = palette.primaryText,
             modifier = Modifier.weight(1f)
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = palette.onAccent,
+                checkedTrackColor = palette.accent,
+                checkedBorderColor = palette.accent,
+                uncheckedThumbColor = palette.secondaryText,
+                uncheckedTrackColor = palette.surfaceGlassElevated,
+                uncheckedBorderColor = palette.glassBorderStrong
+            )
+        )
     }
 }

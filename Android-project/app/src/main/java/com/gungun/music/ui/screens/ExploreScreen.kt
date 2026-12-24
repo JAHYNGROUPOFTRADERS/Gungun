@@ -97,6 +97,7 @@ private const val SOURCE_RELEASE_BASE =
 private const val DOWNLOAD_SOURCE_URL = "$SOURCE_RELEASE_BASE/download-source.eapk"
 private const val YOUTUBE_SOURCE_URL = "$SOURCE_RELEASE_BASE/youtube-source.eapk"
 private const val JIOSAAVN_SOURCE_URL = "$SOURCE_RELEASE_BASE/jiosaavn-source.eapk"
+private const val SPOTIFY_SOURCE_URL = "$SOURCE_RELEASE_BASE/spotify-source.eapk"
 private const val SOURCE_REPO_DISPLAY = "github.com/JAHYNGROUPOFTRADERS/Gungun-Sources"
 
 private enum class YtFilterChip(val label: String) {
@@ -175,7 +176,8 @@ fun ExploreScreen(
     loginError?.let { msg ->
         AlertDialog(
             onDismissRequest = { loginError = null },
-            containerColor = palette.surfaceHigh,
+            containerColor = palette.surfaceCard,
+                    shape = RoundedCornerShape(GungunRadii.xl),
             title = { Text("Sign-in issue", color = palette.primaryText) },
             text = { Text(msg, color = palette.secondaryText) },
             confirmButton = {
@@ -190,7 +192,8 @@ fun ExploreScreen(
     onlineState.pendingInstall?.let {
         AlertDialog(
             onDismissRequest = onCancelPendingInstall,
-            containerColor = palette.surfaceHigh,
+            containerColor = palette.surfaceCard,
+                    shape = RoundedCornerShape(GungunRadii.xl),
             title = {
                 Text(
                     text = "Add source",
@@ -322,11 +325,13 @@ fun ExploreScreen(
         val sources = listOf(
             Triple("Download source", "download-source.eapk", DOWNLOAD_SOURCE_URL),
             Triple("YouTube source", "youtube-source.eapk", YOUTUBE_SOURCE_URL),
-            Triple("JioSaavn source", "jiosaavn-source.eapk", JIOSAAVN_SOURCE_URL)
+            Triple("JioSaavn source", "jiosaavn-source.eapk", JIOSAAVN_SOURCE_URL),
+            Triple("Spotify source", "spotify-source.eapk", SPOTIFY_SOURCE_URL)
         )
         AlertDialog(
             onDismissRequest = { showAddSourceDialog = false },
-            containerColor = palette.surfaceHigh,
+            containerColor = palette.surfaceCard,
+                    shape = RoundedCornerShape(GungunRadii.xl),
             title = {
                 Text(
                     text = "Add source",
@@ -397,7 +402,8 @@ fun ExploreScreen(
     if (showManageDialog) {
         AlertDialog(
             onDismissRequest = { showManageDialog = false },
-            containerColor = palette.surfaceHigh,
+            containerColor = palette.surfaceCard,
+                    shape = RoundedCornerShape(GungunRadii.xl),
             title = {
                 Text(
                     text = "Music Sources",
@@ -442,21 +448,24 @@ fun ExploreScreen(
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Gungun",
+                                            text = ext.name,
                                             style = MaterialTheme.typography.titleMedium,
                                             color = if (selected) palette.accent else palette.primaryText,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        if (!ext.signedInUserName.isNullOrBlank()) {
-                                            Text(
-                                                text = ext.signedInUserName,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = palette.secondaryText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                        val subtitle = when {
+                                            !ext.signedInUserName.isNullOrBlank() -> ext.signedInUserName
+                                            selected -> "Active source"
+                                            else -> ext.description ?: "Tap to use this source"
                                         }
+                                        Text(
+                                            text = subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.secondaryText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -501,6 +510,13 @@ fun ExploreScreen(
                         text = "Gungun",
                         style = MaterialTheme.typography.displayLarge,
                         color = palette.primaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Your Music. Your Mood. Your Rules.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.secondaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

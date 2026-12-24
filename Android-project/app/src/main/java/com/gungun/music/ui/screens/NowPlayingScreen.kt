@@ -76,6 +76,7 @@ import com.gungun.music.ui.components.AlbumArtwork
 import com.gungun.music.ui.components.GlassCard
 import com.gungun.music.ui.components.GlassIconButton
 import com.gungun.music.ui.components.GungunBackground
+import com.gungun.music.ui.components.LiquidGlassSlider
 import com.gungun.music.ui.components.SourceIndicator
 import com.gungun.music.ui.components.formatDurationMs
 import com.gungun.music.ui.theme.GungunMonoStyle
@@ -324,21 +325,17 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(GungunSpacing.md))
 
-            // Luminous Liquid Glass Seekbar
-            GlassProgressBar(
-                fraction = currentFraction,
-                onSeekChange = { f ->
+            // Liquid Glass Seek Bar
+            LiquidGlassSlider(
+                value = if (isDragging) dragFraction else currentFraction,
+                onValueChange = { f ->
                     isDragging = true
                     dragFraction = f
                 },
-                onSeekCommit = { f ->
-                    onSeek((f * duration).toLong())
+                onValueChangeFinished = {
+                    onSeek((dragFraction * duration).toLong())
                     isDragging = false
                 },
-                accentStart = palette.accent,
-                accentEnd = palette.orbSecondary,
-                trackInactive = Color.White.copy(alpha = if (palette.isDark) 0.18f else 0.52f),
-                thumbGlow = palette.accent,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -362,7 +359,19 @@ fun NowPlayingScreen(
 
             // Sculpted Liquid Glass Transport Deck
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(GungunRadii.pill))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (palette.isDark) 0.10f else 0.55f),
+                                palette.surfaceGlass
+                            )
+                        )
+                    )
+                    .border(1.dp, palette.glassBorderStrong, RoundedCornerShape(GungunRadii.pill))
+                    .padding(horizontal = GungunSpacing.xs, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {

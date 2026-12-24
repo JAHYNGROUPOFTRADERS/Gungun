@@ -1,5 +1,9 @@
 package com.gungun.music.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,14 +30,17 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -73,20 +80,20 @@ fun GungunMiniPlayer(
     val shape = RoundedCornerShape(GungunRadii.xl)
     val glass = GungunTheme.glassIntensity
     val isClear = GungunTheme.glassStyle == GungunGlassStyle.CLEAR
-    val topAlpha = if (isClear) 0.16f + 0.12f * glass else 0.56f + 0.24f * (1f - glass)
-    val bottomAlpha = if (isClear) 0.08f + 0.10f * glass else 0.42f + 0.28f * (1f - glass)
+    val topAlpha = if (isClear) 0.16f + 0.12f * glass else 0.62f + 0.20f * (1f - glass)
+    val bottomAlpha = if (isClear) 0.08f + 0.10f * glass else 0.48f + 0.24f * (1f - glass)
     val containerBrush = if (palette.isDark) {
         Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = if (isClear) 0.12f else 0.16f).compositeOverSafe(palette.surfaceHigh.copy(alpha = topAlpha)),
+                Color.White.copy(alpha = if (isClear) 0.12f else 0.17f).compositeOverSafe(palette.surfaceHigh.copy(alpha = topAlpha)),
                 palette.surfaceCard.copy(alpha = bottomAlpha)
             )
         )
     } else {
         Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = if (isClear) (0.28f + 0.18f * glass) else (topAlpha + 0.18f).coerceAtMost(0.92f)),
-                Color.White.copy(alpha = bottomAlpha)
+                Color.White.copy(alpha = if (isClear) (0.28f + 0.18f * glass) else (0.72f + 0.16f * glass).coerceAtMost(0.95f)),
+                Color.White.copy(alpha = 0.55f + 0.20f * (1f - glass))
             )
         )
     }
@@ -104,10 +111,10 @@ fun GungunMiniPlayer(
             .then(
                 if (!isClear) {
                     Modifier.shadow(
-                        elevation = 18.dp,
+                        elevation = 20.dp,
                         shape = shape,
-                        ambientColor = palette.orbPrimary.copy(alpha = 0.28f),
-                        spotColor = palette.orbSecondary.copy(alpha = 0.32f)
+                        ambientColor = palette.orbPrimary.copy(alpha = 0.30f),
+                        spotColor = palette.orbSecondary.copy(alpha = 0.34f)
                     )
                 } else {
                     Modifier
@@ -121,14 +128,14 @@ fun GungunMiniPlayer(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = GungunSpacing.sm, vertical = GungunSpacing.xs),
+                .padding(start = GungunSpacing.sm, end = GungunSpacing.sm, top = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AlbumArtwork(
                 artworkUri = track.artworkUri,
                 contentDescription = track.album,
-                modifier = Modifier.size(44.dp),
-                cornerRadius = GungunRadii.sm
+                modifier = Modifier.size(46.dp),
+                cornerRadius = 14.dp
             )
             Spacer(modifier = Modifier.width(GungunSpacing.sm))
             Column(modifier = Modifier.weight(1f)) {
@@ -150,12 +157,12 @@ fun GungunMiniPlayer(
             IconButton(
                 onClick = onTogglePlayPause,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(46.dp)
                     .shadow(
-                        elevation = 8.dp,
+                        elevation = 10.dp,
                         shape = CircleShape,
-                        ambientColor = palette.accent.copy(alpha = 0.45f),
-                        spotColor = palette.accent.copy(alpha = 0.55f)
+                        ambientColor = palette.accent.copy(alpha = 0.50f),
+                        spotColor = palette.accent.copy(alpha = 0.60f)
                     )
                     .clip(CircleShape)
                     .background(
@@ -166,13 +173,13 @@ fun GungunMiniPlayer(
                             )
                         )
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.50f), CircleShape)
             ) {
                 Icon(
                     imageVector = if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (playback.isPlaying) "Pause" else "Play",
                     tint = palette.onAccent,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
             IconButton(
@@ -187,14 +194,35 @@ fun GungunMiniPlayer(
                 )
             }
         }
-        LinearProgressIndicator(
-            progress = { progress },
-            color = palette.accent,
-            trackColor = palette.divider.copy(alpha = 0.4f),
+        // Liquid glass progress bar
+        Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(2.dp)
-        )
+                .padding(horizontal = GungunSpacing.sm)
+                .height(5.dp)
+                .padding(bottom = 1.dp)
+        ) {
+            val h = size.height
+            val radius = CornerRadius(h / 2f, h / 2f)
+            drawRoundRect(
+                color = palette.divider.copy(alpha = 0.55f),
+                topLeft = Offset.Zero,
+                size = Size(size.width, h),
+                cornerRadius = radius
+            )
+            val fillW = (size.width * progress).coerceAtLeast(0f)
+            if (fillW > 0f) {
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(palette.accent, palette.orbSecondary)
+                    ),
+                    topLeft = Offset.Zero,
+                    size = Size(fillW.coerceAtLeast(h), h),
+                    cornerRadius = radius
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
     }
 }
 
@@ -209,14 +237,14 @@ fun GungunBottomNavBar(
     val isClear = GungunTheme.glassStyle == GungunGlassStyle.CLEAR
     val shape = RoundedCornerShape(GungunRadii.pill)
     val navTop = if (palette.isDark) {
-        if (isClear) Color.White.copy(alpha = 0.08f + 0.08f * glass) else Color(0xFF1F2340).copy(alpha = 0.54f + 0.28f * (1f - glass))
+        if (isClear) Color.White.copy(alpha = 0.08f + 0.08f * glass) else Color(0xFF1E2129).copy(alpha = 0.58f + 0.26f * (1f - glass))
     } else {
-        if (isClear) Color.White.copy(alpha = 0.26f + 0.16f * glass) else Color.White.copy(alpha = 0.56f + 0.30f * (1f - glass))
+        if (isClear) Color.White.copy(alpha = 0.26f + 0.16f * glass) else Color.White.copy(alpha = 0.60f + 0.28f * (1f - glass))
     }
     val navBottom = if (palette.isDark) {
-        if (isClear) Color.Black.copy(alpha = 0.14f + 0.12f * glass) else Color(0xFF111322).copy(alpha = 0.46f + 0.34f * (1f - glass))
+        if (isClear) Color.Black.copy(alpha = 0.14f + 0.12f * glass) else Color(0xFF111318).copy(alpha = 0.50f + 0.32f * (1f - glass))
     } else {
-        if (isClear) Color.White.copy(alpha = 0.10f + 0.14f * glass) else Color.White.copy(alpha = 0.38f + 0.34f * (1f - glass))
+        if (isClear) Color.White.copy(alpha = 0.10f + 0.14f * glass) else Color.White.copy(alpha = 0.42f + 0.32f * (1f - glass))
     }
     val navBorder = Brush.linearGradient(
         listOf(
@@ -238,10 +266,10 @@ fun GungunBottomNavBar(
                 .then(
                     if (!isClear) {
                         Modifier.shadow(
-                            elevation = 20.dp,
+                            elevation = 22.dp,
                             shape = shape,
-                            ambientColor = palette.orbPrimary.copy(alpha = 0.28f),
-                            spotColor = palette.orbSecondary.copy(alpha = 0.32f)
+                            ambientColor = palette.orbPrimary.copy(alpha = 0.30f),
+                            spotColor = palette.orbSecondary.copy(alpha = 0.34f)
                         )
                     } else {
                         Modifier
@@ -250,25 +278,34 @@ fun GungunBottomNavBar(
                 .clip(shape)
                 .background(Brush.linearGradient(listOf(navTop, navBottom)))
                 .border(1.25.dp, navBorder, shape)
-                .padding(horizontal = GungunSpacing.xs, vertical = 5.dp),
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
             GungunTab.entries.forEach { tab ->
                 val selected = currentRoute == tab.route
-                val tint = if (selected) {
-                    if (palette.isDark) palette.onAccent else palette.accent
-                } else {
-                    palette.secondaryText
-                }
+                val tint by animateColorAsState(
+                    targetValue = if (selected) {
+                        if (palette.isDark) palette.onAccent else palette.accent
+                    } else {
+                        palette.secondaryText
+                    },
+                    animationSpec = tween(220),
+                    label = "navTint"
+                )
+                val activeScale by animateFloatAsState(
+                    targetValue = if (selected) 1f else 0.94f,
+                    animationSpec = tween(200),
+                    label = "navScale"
+                )
                 val activeBrush = if (selected) {
                     if (palette.isDark) {
                         Brush.linearGradient(listOf(palette.accent, palette.orbSecondary))
                     } else {
                         Brush.linearGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.85f),
-                                palette.accent.copy(alpha = 0.16f)
+                                Color.White.copy(alpha = 0.90f),
+                                palette.accent.copy(alpha = 0.18f)
                             )
                         )
                     }
@@ -278,13 +315,14 @@ fun GungunBottomNavBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .height(56.dp)
                         .clip(RoundedCornerShape(GungunRadii.pill))
                         .background(activeBrush)
                         .then(
                             if (selected) {
                                 Modifier.border(
                                     1.dp,
-                                    Color.White.copy(alpha = if (palette.isDark) 0.38f else 0.78f),
+                                    Color.White.copy(alpha = if (palette.isDark) 0.42f else 0.85f),
                                     RoundedCornerShape(GungunRadii.pill)
                                 )
                             } else {
@@ -292,7 +330,7 @@ fun GungunBottomNavBar(
                             }
                         )
                         .clickable { onSelectTab(tab) }
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -300,7 +338,7 @@ fun GungunBottomNavBar(
                         imageVector = tab.icon,
                         contentDescription = tab.label,
                         tint = tint,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size((22 * activeScale).dp)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -313,15 +351,4 @@ fun GungunBottomNavBar(
             }
         }
     }
-}
-
-private fun Color.compositeOverSafe(background: Color): Color {
-    val a = this.alpha
-    val inv = 1f - a
-    return Color(
-        red = this.red * a + background.red * inv,
-        green = this.green * a + background.green * inv,
-        blue = this.blue * a + background.blue * inv,
-        alpha = (a + background.alpha * inv).coerceIn(0f, 1f)
-    )
 }
