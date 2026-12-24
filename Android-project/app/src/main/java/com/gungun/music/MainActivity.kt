@@ -68,6 +68,7 @@ import com.gungun.music.ui.screens.SearchScreen
 import com.gungun.music.ui.screens.SettingsScreen
 import com.gungun.music.ui.screens.SmartShuffleScreen
 import com.gungun.music.ui.screens.SplashScreen
+import com.gungun.music.ui.theme.GungunGlassStyle
 import com.gungun.music.ui.theme.GungunLiquidGlassTheme
 import com.gungun.music.ui.theme.GungunSpacing
 import com.gungun.music.ui.theme.GungunTheme
@@ -151,7 +152,8 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
         darkTheme = darkTheme,
         accentPreset = settings.accentPreset,
         reducedMotion = settings.reducedMotion,
-        glassIntensity = settings.glassIntensity
+        glassIntensity = settings.glassIntensity,
+        glassStyle = settings.glassStyle
     ) {
         var showSplash by rememberSaveable { mutableStateOf(true) }
         if (showSplash) {
@@ -253,6 +255,7 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
                             onSetThemeMode = viewModel::setThemeMode,
                             onSetAccentPreset = viewModel::setAccentPreset,
                             onSetGlassIntensity = viewModel::setGlassIntensity,
+                            onSetGlassStyle = viewModel::setGlassStyle,
                             onSetReducedMotion = viewModel::setReducedMotion,
                             onSetDynamicAlbumTint = viewModel::setDynamicAlbumTint,
                             onSetGaplessPlayback = viewModel::setGaplessPlayback,

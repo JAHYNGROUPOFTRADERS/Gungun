@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.gungun.music.domain.model.SourceType
 import com.gungun.music.domain.model.Track
+import com.gungun.music.ui.theme.GungunGlassStyle
 import com.gungun.music.ui.theme.GungunMonoStyle
 import com.gungun.music.ui.theme.GungunRadii
 import com.gungun.music.ui.theme.GungunSpacing
@@ -72,7 +73,12 @@ fun GungunBackground(
 ) {
     val palette = GungunTheme.palette
     val glass = GungunTheme.glassIntensity
-    val orbAlpha = if (palette.isDark) 0.16f + 0.24f * glass else 0.26f + 0.30f * glass
+    val isClear = GungunTheme.glassStyle == GungunGlassStyle.CLEAR
+    val orbAlpha = if (isClear) {
+        if (palette.isDark) 0.10f + 0.14f * glass else 0.14f + 0.16f * glass
+    } else {
+        if (palette.isDark) 0.16f + 0.24f * glass else 0.26f + 0.30f * glass
+    }
     val primaryOrb = (ambientTint ?: palette.orbPrimary).copy(alpha = orbAlpha)
     val secondaryOrb = palette.orbSecondary.copy(alpha = orbAlpha * 0.85f)
     val tertiaryOrb = palette.orbTertiary.copy(alpha = orbAlpha * 0.65f)
@@ -135,6 +141,7 @@ fun GlassCard(
 ) {
     val palette = GungunTheme.palette
     val glass = GungunTheme.glassIntensity
+    val isClear = GungunTheme.glassStyle == GungunGlassStyle.CLEAR
     val reducedMotion = GungunTheme.reducedMotion
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -143,10 +150,18 @@ fun GlassCard(
         animationSpec = tween(durationMillis = 120),
         label = "glassCardScale"
     )
-    val topSheen = if (palette.isDark) {
-        Color.White.copy(alpha = (if (elevated) 0.14f else 0.08f) + 0.12f * glass)
+    val topSheen = if (isClear) {
+        if (palette.isDark) {
+            Color.White.copy(alpha = (if (elevated) 0.10f else 0.055f) + 0.05f * glass)
+        } else {
+            Color.White.copy(alpha = (if (elevated) 0.34f else 0.22f) + 0.18f * glass)
+        }
     } else {
-        Color.White.copy(alpha = (if (elevated) 0.62f else 0.44f) + 0.28f * glass)
+        if (palette.isDark) {
+            Color.White.copy(alpha = (if (elevated) 0.14f else 0.08f) + 0.12f * glass)
+        } else {
+            Color.White.copy(alpha = (if (elevated) 0.62f else 0.44f) + 0.28f * glass)
+        }
     }
     val bottomFill = if (elevated) palette.surfaceGlassElevated else palette.surfaceGlass
     val borderBrush = Brush.linearGradient(
@@ -161,7 +176,7 @@ fun GlassCard(
         modifier = modifier
             .scale(scale)
             .then(
-                if (elevated) {
+                if (elevated && !isClear) {
                     Modifier.shadow(
                         elevation = 16.dp,
                         shape = shape,
@@ -178,7 +193,7 @@ fun GlassCard(
                     colors = listOf(
                         topSheen,
                         bottomFill,
-                        bottomFill.copy(alpha = (bottomFill.alpha * 0.86f).coerceAtLeast(0.04f))
+                        bottomFill.copy(alpha = (bottomFill.alpha * 0.80f).coerceAtLeast(if (isClear) 0.015f else 0.04f))
                     )
                 )
             )
@@ -263,6 +278,7 @@ fun GlassIconButton(
     filled: Boolean = false
 ) {
     val palette = GungunTheme.palette
+    val isClear = GungunTheme.glassStyle == GungunGlassStyle.CLEAR
     val reducedMotion = GungunTheme.reducedMotion
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -274,12 +290,12 @@ fun GlassIconButton(
     val bgBrush = Brush.linearGradient(
         colors = if (filled) {
             listOf(
-                Color.White.copy(alpha = if (palette.isDark) 0.22f else 0.72f),
+                Color.White.copy(alpha = if (palette.isDark) { if (isClear) 0.14f else 0.22f } else { if (isClear) 0.36f else 0.72f }),
                 palette.surfaceGlassElevated
             )
         } else {
             listOf(
-                Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.56f),
+                Color.White.copy(alpha = if (palette.isDark) { if (isClear) 0.08f else 0.14f } else { if (isClear) 0.24f else 0.56f }),
                 palette.surfaceGlass
             )
         }

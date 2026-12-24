@@ -41,6 +41,7 @@ import com.gungun.music.domain.model.AppSettings
 import com.gungun.music.ui.components.GlassButton
 import com.gungun.music.ui.components.GlassCard
 import com.gungun.music.ui.theme.GungunAccentPreset
+import com.gungun.music.ui.theme.GungunGlassStyle
 import com.gungun.music.ui.theme.GungunMonoStyle
 import com.gungun.music.ui.theme.GungunRadii
 import com.gungun.music.ui.theme.GungunSpacing
@@ -59,6 +60,7 @@ fun SettingsScreen(
     onSetThemeMode: (GungunThemeMode) -> Unit,
     onSetAccentPreset: (GungunAccentPreset) -> Unit,
     onSetGlassIntensity: (Float) -> Unit,
+    onSetGlassStyle: (GungunGlassStyle) -> Unit,
     onSetReducedMotion: (Boolean) -> Unit,
     onSetDynamicAlbumTint: (Boolean) -> Unit,
     onSetGaplessPlayback: (Boolean) -> Unit,
@@ -102,17 +104,27 @@ fun SettingsScreen(
                     ) {
                         GungunThemeMode.entries.forEach { mode ->
                             val selected = settings.themeMode == mode
+                            val label = when (mode) {
+                                GungunThemeMode.SYSTEM -> "Auto"
+                                GungunThemeMode.DARK -> "Dark"
+                                GungunThemeMode.LIGHT -> "Light"
+                            }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(GungunRadii.pill))
                                     .background(if (selected) palette.accent else palette.surfaceGlassElevated)
+                                    .border(
+                                        1.dp,
+                                        if (selected) Color.Transparent else palette.glassBorder,
+                                        RoundedCornerShape(GungunRadii.pill)
+                                    )
                                     .clickable { onSetThemeMode(mode) }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = mode.name.lowercase().replaceFirstChar { it.uppercase() },
+                                    text = label,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (selected) palette.onAccent else palette.primaryText
                                 )
@@ -180,10 +192,42 @@ fun SettingsScreen(
                         )
                     }
                     Text(
-                        text = "Control glass frost, border brightness, and ambient glow across Gungun.",
+                        text = "Choose Frosted or full Transparent Liquid Glass for both black and white themes.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.secondaryText
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(GungunSpacing.xs)
+                    ) {
+                        val styles = listOf(
+                            GungunGlassStyle.FROSTED to "Frosted",
+                            GungunGlassStyle.CLEAR to "Transparent"
+                        )
+                        styles.forEach { (style, label) ->
+                            val selected = settings.glassStyle == style
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(GungunRadii.pill))
+                                    .background(if (selected) palette.accent else palette.surfaceGlassElevated)
+                                    .border(
+                                        1.dp,
+                                        if (selected) Color.Transparent else palette.glassBorder,
+                                        RoundedCornerShape(GungunRadii.pill)
+                                    )
+                                    .clickable { onSetGlassStyle(style) }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) palette.onAccent else palette.primaryText
+                                )
+                            }
+                        }
+                    }
                     Slider(
                         value = settings.glassIntensity,
                         onValueChange = onSetGlassIntensity,
@@ -199,7 +243,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(GungunSpacing.xs)
                     ) {
                         val presets = listOf(
-                            "Subtle" to 0.2f,
+                            "Clear" to 0.15f,
                             "Balanced" to 0.55f,
                             "Rich" to 0.95f
                         )
@@ -210,6 +254,11 @@ fun SettingsScreen(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(GungunRadii.pill))
                                     .background(if (selected) palette.accent else palette.surfaceGlassElevated)
+                                    .border(
+                                        1.dp,
+                                        if (selected) Color.Transparent else palette.glassBorder,
+                                        RoundedCornerShape(GungunRadii.pill)
+                                    )
                                     .clickable { onSetGlassIntensity(value) }
                                     .padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center

@@ -23,6 +23,7 @@ import com.gungun.music.domain.model.ShuffleMode
 import com.gungun.music.domain.model.Track
 import com.gungun.music.domain.shuffle.ShuffleConfig
 import com.gungun.music.ui.theme.GungunAccentPreset
+import com.gungun.music.ui.theme.GungunGlassStyle
 import com.gungun.music.ui.theme.GungunThemeMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -511,6 +512,10 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setGlassIntensity(intensity: Float) {
         viewModelScope.launch { preferences.setGlassIntensity(intensity) }
+    }
+
+    fun setGlassStyle(style: GungunGlassStyle) {
+        viewModelScope.launch { preferences.setGlassStyle(style) }
     }
 
     fun saveProfile(name: String, age: String, bio: String) {

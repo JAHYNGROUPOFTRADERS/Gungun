@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.sp
 
 enum class GungunThemeMode { SYSTEM, DARK, LIGHT }
 
+enum class GungunGlassStyle { FROSTED, CLEAR }
+
 enum class GungunAccentPreset(
     val displayName: String,
     val darkColor: Color,
@@ -119,8 +121,13 @@ object GungunRadii {
     val pill = 999.dp
 }
 
-private fun darkPalette(accent: GungunAccentPreset, glassIntensity: Float = 0.7f): GungunPalette {
+private fun darkPalette(
+    accent: GungunAccentPreset,
+    glassIntensity: Float = 0.7f,
+    glassStyle: GungunGlassStyle = GungunGlassStyle.FROSTED
+): GungunPalette {
     val g = glassIntensity.coerceIn(0f, 1f)
+    val isClear = glassStyle == GungunGlassStyle.CLEAR
     val orbSecondary = when (accent) {
         GungunAccentPreset.CHAMPAGNE -> Color(0xFF7B6BB0)
         GungunAccentPreset.COPPER -> Color(0xFF6B4C82)
@@ -132,31 +139,36 @@ private fun darkPalette(accent: GungunAccentPreset, glassIntensity: Float = 0.7f
     }
     return GungunPalette(
         isDark = true,
-        background = Color(0xFF0A0B14),
-        backgroundSecondary = Color(0xFF14162A),
-        surfaceGlass = Color.White.copy(alpha = 0.055f + 0.125f * g),
-        surfaceGlassElevated = Color.White.copy(alpha = 0.10f + 0.16f * g),
-        surfaceCard = Color(0xFF171A2B),
-        surfaceHigh = Color(0xFF232740),
+        background = if (isClear) Color(0xFF000000) else Color(0xFF0A0B14),
+        backgroundSecondary = if (isClear) Color(0xFF07080F) else Color(0xFF14162A),
+        surfaceGlass = if (isClear) Color.White.copy(alpha = 0.018f + 0.045f * g) else Color.White.copy(alpha = 0.055f + 0.125f * g),
+        surfaceGlassElevated = if (isClear) Color.White.copy(alpha = 0.035f + 0.070f * g) else Color.White.copy(alpha = 0.10f + 0.16f * g),
+        surfaceCard = if (isClear) Color(0xFF0B0D14) else Color(0xFF171A2B),
+        surfaceHigh = if (isClear) Color(0xFF161926) else Color(0xFF232740),
         primaryText = Color(0xFFF7F6FB),
-        secondaryText = Color(0xFFA7A9BE),
+        secondaryText = if (isClear) Color(0xFFB5B8CC) else Color(0xFFA7A9BE),
         accent = accent.darkColor,
         onAccent = if (accent == GungunAccentPreset.AMETHYST || accent == GungunAccentPreset.SAPPHIRE) Color(0xFF141028) else Color(0xFF221600),
         accentContainer = accent.darkContainer,
-        glassBorder = Color.White.copy(alpha = 0.12f + 0.22f * g),
-        glassBorderStrong = Color.White.copy(alpha = 0.22f + 0.34f * g),
+        glassBorder = if (isClear) Color.White.copy(alpha = 0.16f + 0.24f * g) else Color.White.copy(alpha = 0.12f + 0.22f * g),
+        glassBorderStrong = if (isClear) Color.White.copy(alpha = 0.28f + 0.34f * g) else Color.White.copy(alpha = 0.22f + 0.34f * g),
         orbPrimary = accent.darkColor,
         orbSecondary = orbSecondary,
         orbTertiary = Color(0xFF7082E6),
-        divider = Color(0xFF2E324B),
+        divider = if (isClear) Color.White.copy(alpha = 0.14f) else Color(0xFF2E324B),
         error = Color(0xFFFF897D),
         success = Color(0xFF86D9B4),
         warning = Color(0xFFE4C284)
     )
 }
 
-private fun lightPalette(accent: GungunAccentPreset, glassIntensity: Float = 0.7f): GungunPalette {
+private fun lightPalette(
+    accent: GungunAccentPreset,
+    glassIntensity: Float = 0.7f,
+    glassStyle: GungunGlassStyle = GungunGlassStyle.FROSTED
+): GungunPalette {
     val g = glassIntensity.coerceIn(0f, 1f)
+    val isClear = glassStyle == GungunGlassStyle.CLEAR
     val orbPrimary = when (accent) {
         GungunAccentPreset.CHAMPAGNE -> Color(0xFFD8B77A)
         GungunAccentPreset.COPPER -> Color(0xFFD49A82)
@@ -173,23 +185,23 @@ private fun lightPalette(accent: GungunAccentPreset, glassIntensity: Float = 0.7
     }
     return GungunPalette(
         isDark = false,
-        background = Color(0xFFECEAF8),
-        backgroundSecondary = Color(0xFFE0DDF6),
-        surfaceGlass = Color.White.copy(alpha = 0.24f + 0.34f * g),
-        surfaceGlassElevated = Color.White.copy(alpha = 0.38f + 0.36f * g),
+        background = if (isClear) Color(0xFFFFFFFF) else Color(0xFFECEAF8),
+        backgroundSecondary = if (isClear) Color(0xFFF6F6FC) else Color(0xFFE0DDF6),
+        surfaceGlass = if (isClear) Color.White.copy(alpha = 0.08f + 0.14f * g) else Color.White.copy(alpha = 0.24f + 0.34f * g),
+        surfaceGlassElevated = if (isClear) Color.White.copy(alpha = 0.16f + 0.22f * g) else Color.White.copy(alpha = 0.38f + 0.36f * g),
         surfaceCard = Color(0xFFFFFFFF),
-        surfaceHigh = Color(0xFFE5E2F5),
-        primaryText = Color(0xFF17182B),
-        secondaryText = Color(0xFF565975),
+        surfaceHigh = if (isClear) Color(0xFFF2F3FA) else Color(0xFFE5E2F5),
+        primaryText = Color(0xFF141524),
+        secondaryText = if (isClear) Color(0xFF4F536E) else Color(0xFF565975),
         accent = accent.lightColor,
         onAccent = Color(0xFFFFFFFF),
         accentContainer = accent.lightContainer,
-        glassBorder = Color.White.copy(alpha = 0.36f + 0.38f * g),
-        glassBorderStrong = Color.White.copy(alpha = 0.56f + 0.38f * g),
+        glassBorder = if (isClear) Color(0xFF141524).copy(alpha = 0.10f + 0.14f * g) else Color.White.copy(alpha = 0.36f + 0.38f * g),
+        glassBorderStrong = if (isClear) Color(0xFF141524).copy(alpha = 0.18f + 0.22f * g) else Color.White.copy(alpha = 0.56f + 0.38f * g),
         orbPrimary = orbPrimary,
         orbSecondary = orbSecondary,
         orbTertiary = Color(0xFFC39BE8),
-        divider = Color(0xFFD1CEE8),
+        divider = if (isClear) Color(0xFF141524).copy(alpha = 0.10f) else Color(0xFFD1CEE8),
         error = Color(0xFFB3261E),
         success = Color(0xFF1F6E4E),
         warning = Color(0xFF8A5D12)
@@ -283,6 +295,7 @@ private val GungunTypography = Typography(
 val LocalGungunPalette = staticCompositionLocalOf { darkPalette(GungunAccentPreset.CHAMPAGNE) }
 val LocalReducedMotion = staticCompositionLocalOf { false }
 val LocalGlassIntensity = staticCompositionLocalOf { 0.7f }
+val LocalGlassStyle = staticCompositionLocalOf { GungunGlassStyle.FROSTED }
 
 object GungunTheme {
     val palette: GungunPalette
@@ -291,6 +304,8 @@ object GungunTheme {
         @Composable get() = LocalReducedMotion.current
     val glassIntensity: Float
         @Composable get() = LocalGlassIntensity.current
+    val glassStyle: GungunGlassStyle
+        @Composable get() = LocalGlassStyle.current
 }
 
 @Composable
@@ -299,10 +314,15 @@ fun GungunLiquidGlassTheme(
     accentPreset: GungunAccentPreset = GungunAccentPreset.CHAMPAGNE,
     reducedMotion: Boolean = false,
     glassIntensity: Float = 0.7f,
+    glassStyle: GungunGlassStyle = GungunGlassStyle.FROSTED,
     content: @Composable () -> Unit
 ) {
     val clampedGlass = glassIntensity.coerceIn(0f, 1f)
-    val palette = if (darkTheme) darkPalette(accentPreset, clampedGlass) else lightPalette(accentPreset, clampedGlass)
+    val palette = if (darkTheme) {
+        darkPalette(accentPreset, clampedGlass, glassStyle)
+    } else {
+        lightPalette(accentPreset, clampedGlass, glassStyle)
+    }
     val colorScheme = if (darkTheme) {
         darkColorScheme(
             primary = palette.accent,
@@ -342,7 +362,8 @@ fun GungunLiquidGlassTheme(
     CompositionLocalProvider(
         LocalGungunPalette provides palette,
         LocalReducedMotion provides reducedMotion,
-        LocalGlassIntensity provides clampedGlass
+        LocalGlassIntensity provides clampedGlass,
+        LocalGlassStyle provides glassStyle
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

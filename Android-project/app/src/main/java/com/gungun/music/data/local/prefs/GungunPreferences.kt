@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.gungun.music.domain.model.AppSettings
 import com.gungun.music.domain.model.ShuffleMode
 import com.gungun.music.ui.theme.GungunAccentPreset
+import com.gungun.music.ui.theme.GungunGlassStyle
 import com.gungun.music.ui.theme.GungunThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,7 @@ class GungunPreferences(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACCENT_PRESET = stringPreferencesKey("accent_preset")
         val GLASS_INTENSITY = floatPreferencesKey("glass_intensity")
+        val GLASS_STYLE = stringPreferencesKey("glass_style")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val DYNAMIC_ALBUM_TINT = booleanPreferencesKey("dynamic_album_tint")
         val SHUFFLE_MODE = stringPreferencesKey("shuffle_mode")
@@ -52,6 +54,9 @@ class GungunPreferences(private val context: Context) {
                 ?.let { runCatching { GungunAccentPreset.valueOf(it) }.getOrNull() }
                 ?: GungunAccentPreset.CHAMPAGNE,
             glassIntensity = prefs[Keys.GLASS_INTENSITY]?.coerceIn(0f, 1f) ?: 0.7f,
+            glassStyle = prefs[Keys.GLASS_STYLE]
+                ?.let { runCatching { GungunGlassStyle.valueOf(it) }.getOrNull() }
+                ?: GungunGlassStyle.FROSTED,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
             dynamicAlbumTint = prefs[Keys.DYNAMIC_ALBUM_TINT] ?: true,
             shuffleMode = prefs[Keys.SHUFFLE_MODE]
@@ -86,6 +91,10 @@ class GungunPreferences(private val context: Context) {
 
     suspend fun setGlassIntensity(intensity: Float) {
         context.gungunDataStore.edit { it[Keys.GLASS_INTENSITY] = intensity.coerceIn(0f, 1f) }
+    }
+
+    suspend fun setGlassStyle(style: GungunGlassStyle) {
+        context.gungunDataStore.edit { it[Keys.GLASS_STYLE] = style.name }
     }
 
     suspend fun saveProfile(name: String, age: String, bio: String) {

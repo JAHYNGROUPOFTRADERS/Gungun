@@ -266,7 +266,18 @@ fun NowPlayingScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(modifier = Modifier.width(GungunSpacing.sm))
+                if (track?.isOnline == true) {
+                    Spacer(modifier = Modifier.width(GungunSpacing.xs))
+                    GlassIconButton(
+                        icon = Icons.Rounded.Download,
+                        contentDescription = if (downloadAvailable) "Download track" else "Add download source to save",
+                        onClick = onDownloadCurrent,
+                        tint = if (downloadAvailable) palette.accent else palette.secondaryText,
+                        size = 48.dp,
+                        filled = downloadAvailable
+                    )
+                }
+                Spacer(modifier = Modifier.width(GungunSpacing.xs))
                 GlassIconButton(
                     icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
@@ -374,10 +385,17 @@ fun NowPlayingScreen(
                         .clip(CircleShape)
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = if (palette.isDark) 0.96f else 0.98f),
-                                    palette.accent.copy(alpha = if (palette.isDark) 0.92f else 0.94f)
-                                )
+                                colors = if (palette.isDark) {
+                                    listOf(
+                                        Color.White.copy(alpha = 0.96f),
+                                        palette.accent.copy(alpha = 0.92f)
+                                    )
+                                } else {
+                                    listOf(
+                                        palette.accent,
+                                        palette.orbSecondary.copy(alpha = 0.95f)
+                                    )
+                                }
                             )
                         )
                         .border(
@@ -400,7 +418,7 @@ fun NowPlayingScreen(
                     Icon(
                         imageVector = if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (playback.isPlaying) "Pause" else "Play",
-                        tint = if (palette.isDark) Color(0xFF151226) else palette.accent,
+                        tint = if (palette.isDark) Color(0xFF151226) else Color.White,
                         modifier = Modifier.size(40.dp)
                     )
                 }
@@ -433,13 +451,6 @@ fun NowPlayingScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (track?.isOnline == true && downloadAvailable) {
-                        DockActionItem(
-                            icon = Icons.Rounded.Download,
-                            label = "Save",
-                            onClick = onDownloadCurrent
-                        )
-                    }
                     DockActionItem(
                         icon = Icons.Rounded.AutoAwesome,
                         label = playback.shuffleMode.name.lowercase().replaceFirstChar { it.uppercase() },

@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gungun.music.domain.model.PlaybackState
+import com.gungun.music.ui.theme.GungunGlassStyle
 import com.gungun.music.ui.theme.GungunRadii
 import com.gungun.music.ui.theme.GungunSpacing
 import com.gungun.music.ui.theme.GungunTheme
@@ -71,19 +72,20 @@ fun GungunMiniPlayer(
 
     val shape = RoundedCornerShape(GungunRadii.xl)
     val glass = GungunTheme.glassIntensity
-    val topAlpha = if (palette.isDark) 0.56f + 0.24f * (1f - glass) else 0.56f + 0.24f * (1f - glass)
-    val bottomAlpha = if (palette.isDark) 0.42f + 0.28f * (1f - glass) else 0.42f + 0.28f * (1f - glass)
+    val isClear = GungunTheme.glassStyle == GungunGlassStyle.CLEAR
+    val topAlpha = if (isClear) 0.16f + 0.12f * glass else 0.56f + 0.24f * (1f - glass)
+    val bottomAlpha = if (isClear) 0.08f + 0.10f * glass else 0.42f + 0.28f * (1f - glass)
     val containerBrush = if (palette.isDark) {
         Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = 0.16f).compositeOverSafe(palette.surfaceHigh.copy(alpha = topAlpha)),
+                Color.White.copy(alpha = if (isClear) 0.12f else 0.16f).compositeOverSafe(palette.surfaceHigh.copy(alpha = topAlpha)),
                 palette.surfaceCard.copy(alpha = bottomAlpha)
             )
         )
     } else {
         Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = (topAlpha + 0.18f).coerceAtMost(0.92f)),
+                Color.White.copy(alpha = if (isClear) (0.28f + 0.18f * glass) else (topAlpha + 0.18f).coerceAtMost(0.92f)),
                 Color.White.copy(alpha = bottomAlpha)
             )
         )
@@ -99,11 +101,17 @@ fun GungunMiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = GungunSpacing.md)
-            .shadow(
-                elevation = 18.dp,
-                shape = shape,
-                ambientColor = palette.orbPrimary.copy(alpha = 0.28f),
-                spotColor = palette.orbSecondary.copy(alpha = 0.32f)
+            .then(
+                if (!isClear) {
+                    Modifier.shadow(
+                        elevation = 18.dp,
+                        shape = shape,
+                        ambientColor = palette.orbPrimary.copy(alpha = 0.28f),
+                        spotColor = palette.orbSecondary.copy(alpha = 0.32f)
+                    )
+                } else {
+                    Modifier
+                }
             )
             .clip(shape)
             .background(containerBrush)
@@ -198,16 +206,17 @@ fun GungunBottomNavBar(
 ) {
     val palette = GungunTheme.palette
     val glass = GungunTheme.glassIntensity
+    val isClear = GungunTheme.glassStyle == GungunGlassStyle.CLEAR
     val shape = RoundedCornerShape(GungunRadii.pill)
     val navTop = if (palette.isDark) {
-        Color(0xFF1F2340).copy(alpha = 0.54f + 0.28f * (1f - glass))
+        if (isClear) Color.White.copy(alpha = 0.08f + 0.08f * glass) else Color(0xFF1F2340).copy(alpha = 0.54f + 0.28f * (1f - glass))
     } else {
-        Color.White.copy(alpha = 0.56f + 0.30f * (1f - glass))
+        if (isClear) Color.White.copy(alpha = 0.26f + 0.16f * glass) else Color.White.copy(alpha = 0.56f + 0.30f * (1f - glass))
     }
     val navBottom = if (palette.isDark) {
-        Color(0xFF111322).copy(alpha = 0.46f + 0.34f * (1f - glass))
+        if (isClear) Color.Black.copy(alpha = 0.14f + 0.12f * glass) else Color(0xFF111322).copy(alpha = 0.46f + 0.34f * (1f - glass))
     } else {
-        Color.White.copy(alpha = 0.38f + 0.34f * (1f - glass))
+        if (isClear) Color.White.copy(alpha = 0.10f + 0.14f * glass) else Color.White.copy(alpha = 0.38f + 0.34f * (1f - glass))
     }
     val navBorder = Brush.linearGradient(
         listOf(
@@ -226,11 +235,17 @@ fun GungunBottomNavBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(68.dp)
-                .shadow(
-                    elevation = 20.dp,
-                    shape = shape,
-                    ambientColor = palette.orbPrimary.copy(alpha = 0.28f),
-                    spotColor = palette.orbSecondary.copy(alpha = 0.32f)
+                .then(
+                    if (!isClear) {
+                        Modifier.shadow(
+                            elevation = 20.dp,
+                            shape = shape,
+                            ambientColor = palette.orbPrimary.copy(alpha = 0.28f),
+                            spotColor = palette.orbSecondary.copy(alpha = 0.32f)
+                        )
+                    } else {
+                        Modifier
+                    }
                 )
                 .clip(shape)
                 .background(Brush.linearGradient(listOf(navTop, navBottom)))
