@@ -97,7 +97,6 @@ private const val SOURCE_RELEASE_BASE =
 private const val DOWNLOAD_SOURCE_URL = "$SOURCE_RELEASE_BASE/download-source.eapk"
 private const val YOUTUBE_SOURCE_URL = "$SOURCE_RELEASE_BASE/youtube-source.eapk"
 private const val JIOSAAVN_SOURCE_URL = "$SOURCE_RELEASE_BASE/jiosaavn-source.eapk"
-private const val SPOTIFY_SOURCE_URL = "$SOURCE_RELEASE_BASE/spotify-source.eapk"
 private const val SOURCE_REPO_DISPLAY = "github.com/JAHYNGROUPOFTRADERS/Gungun-Sources"
 
 private enum class YtFilterChip(val label: String) {
@@ -318,13 +317,12 @@ fun ExploreScreen(
         }
     }
 
-    // Add source dialog — GitHub download links for available sources.
+    // Add source dialog — verified GitHub release links + local .eapk file picker.
     if (showAddSourceDialog) {
         val sources = listOf(
             Triple("Download source", "download-source.eapk", DOWNLOAD_SOURCE_URL),
             Triple("YouTube source", "youtube-source.eapk", YOUTUBE_SOURCE_URL),
-            Triple("JioSaavn source", "jiosaavn-source.eapk", JIOSAAVN_SOURCE_URL),
-            Triple("Spotify source", "spotify-source.eapk", SPOTIFY_SOURCE_URL)
+            Triple("JioSaavn source", "jiosaavn-source.eapk", JIOSAAVN_SOURCE_URL)
         )
         AlertDialog(
             onDismissRequest = { showAddSourceDialog = false },
@@ -339,7 +337,7 @@ fun ExploreScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
                     Text(
-                        text = "Tap a source to download it from GitHub and add it to Gungun.",
+                        text = "Download an official release source below, or tap Pick file to install any compatible local .eapk package.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.secondaryText
                     )
@@ -511,27 +509,44 @@ fun ExploreScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            if (!activeSource.signedInUserName.isNullOrBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(GungunRadii.pill))
+                                    .background(palette.surfaceGlassElevated)
+                                    .border(1.dp, palette.glassBorder, RoundedCornerShape(GungunRadii.pill))
+                                    .clickable { showManageDialog = true }
+                                    .padding(horizontal = 9.dp, vertical = 3.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (!activeSource.signedInUserName.isNullOrBlank()) palette.success else palette.accent)
+                                )
                                 Text(
-                                    text = activeSource.signedInUserName,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.accent
+                                    text = activeSource.signedInUserName?.takeIf { it.isNotBlank() } ?: activeSource.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.primaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             if (activeSource.supportsSignIn && activeSource.signedInUserName == null) {
                                 Text(
                                     text = "Sign in",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.primaryText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.onAccent,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(GungunRadii.pill))
-                                        .background(palette.surfaceGlassElevated)
+                                        .background(palette.accent)
                                         .clickable {
                                             val req = onGetLoginRequest(activeSource.id)
                                             if (req != null) loginRequest = activeSource.id to req
                                             else loginError = "Sign-in is not ready yet. Please try again."
                                         }
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
                         }
@@ -749,7 +764,7 @@ fun ExploreScreen(
                 }
             }
 
-            if (activeSource?.supportsSignIn == true && activeSource.signedInUserName == null && ytFilter == YtFilterChip.ALL) {
+            if (activeSource.supportsSignIn && activeSource.signedInUserName == null && ytFilter == YtFilterChip.ALL) {
                 item {
                     GlassCard(
                         modifier = Modifier

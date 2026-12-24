@@ -466,18 +466,18 @@ fun SongListItem(
             .clip(shape)
             .background(bgBrush)
             .then(
-                if (isCurrent) Modifier.border(1.dp, palette.accent.copy(alpha = 0.35f), shape) else Modifier
+                if (isCurrent) Modifier.border(0.9.dp, palette.accent.copy(alpha = 0.42f), shape) else Modifier
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = GungunSpacing.sm, vertical = GungunSpacing.xs),
+            .padding(horizontal = GungunSpacing.sm, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(52.dp)) {
+        Box(modifier = Modifier.size(54.dp)) {
             AlbumArtwork(
                 artworkUri = track.artworkUri,
                 contentDescription = track.album,
                 modifier = Modifier.fillMaxSize(),
-                cornerRadius = GungunRadii.sm
+                cornerRadius = 14.dp
             )
             if (isCurrent && isPlaying) {
                 Box(

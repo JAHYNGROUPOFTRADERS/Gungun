@@ -223,25 +223,25 @@ val GungunMonoStyle = TextStyle(
 
 private val GungunTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = GungunSerifFamily,
+        fontFamily = GungunSansFamily,
         fontSize = 34.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         lineHeight = 38.sp,
-        letterSpacing = (-0.25).sp
+        letterSpacing = (-0.8).sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = GungunSerifFamily,
-        fontSize = 28.sp,
-        fontWeight = FontWeight.SemiBold,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.2).sp
+        fontFamily = GungunSansFamily,
+        fontSize = 26.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 31.sp,
+        letterSpacing = (-0.5).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = GungunSansFamily,
-        fontSize = 22.sp,
+        fontSize = 21.sp,
         fontWeight = FontWeight.Bold,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.1).sp
+        lineHeight = 26.sp,
+        letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
         fontFamily = GungunSansFamily,

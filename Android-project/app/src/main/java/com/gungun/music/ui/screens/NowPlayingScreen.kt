@@ -141,7 +141,15 @@ fun NowPlayingScreen(
                 .padding(horizontal = GungunSpacing.lg, vertical = GungunSpacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top bar
+            // OS 26 Sheet Drag Handle + Header
+            Box(
+                modifier = Modifier
+                    .width(38.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(palette.primaryText.copy(alpha = if (palette.isDark) 0.28f else 0.18f))
+            )
+            Spacer(modifier = Modifier.height(GungunSpacing.sm))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -571,10 +579,10 @@ private fun GlassProgressBar(
                 .fillMaxWidth()
                 .height(22.dp)
         ) {
-            val trackHeight = 6.dp.toPx()
+            val trackHeight = 4.5.dp.toPx()
             val y = (size.height - trackHeight) / 2f
             val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-            val thumbX = (fraction.coerceIn(0f, 1f) * size.width).coerceIn(8.dp.toPx(), size.width - 8.dp.toPx())
+            val thumbX = (fraction.coerceIn(0f, 1f) * size.width).coerceIn(7.dp.toPx(), size.width - 7.dp.toPx())
             val centerY = size.height / 2f
 
             // Inactive frosted track
@@ -594,22 +602,22 @@ private fun GlassProgressBar(
             // Thumb outer glow
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(thumbGlow.copy(alpha = 0.52f), Color.Transparent),
+                    colors = listOf(thumbGlow.copy(alpha = 0.45f), Color.Transparent),
                     center = Offset(thumbX, centerY),
-                    radius = 15.dp.toPx()
+                    radius = 13.dp.toPx()
                 ),
-                radius = 15.dp.toPx(),
+                radius = 13.dp.toPx(),
                 center = Offset(thumbX, centerY)
             )
             // Thumb core
             drawCircle(
                 color = Color.White,
-                radius = 8.dp.toPx(),
+                radius = 6.5.dp.toPx(),
                 center = Offset(thumbX, centerY)
             )
             drawCircle(
                 color = accentEnd,
-                radius = 4.dp.toPx(),
+                radius = 3.dp.toPx(),
                 center = Offset(thumbX, centerY)
             )
         }
