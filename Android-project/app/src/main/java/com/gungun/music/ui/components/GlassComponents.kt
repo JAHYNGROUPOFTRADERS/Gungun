@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -572,7 +573,7 @@ fun SourceIndicator(
         SourceType.EXTENSION -> "Online"
     }
     Text(
-        text = label.uppercase(Locale.getDefault()),
+        text = label.uppercase(LocalLocale.current.platformLocale),
         style = GungunMonoStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
         color = palette.accent,
         modifier = modifier
