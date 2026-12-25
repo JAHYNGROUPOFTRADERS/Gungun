@@ -1,0 +1,82 @@
+name: Release
+
+# Creates a GitHub Release with an installable APK when:
+#  - a version tag (v*) is pushed, or
+#  - a commit landing on main contains [release] in its message, or
+#  - the workflow is run manually from the Actions tab.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Android-project
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            Android-project/*.gradle.kts
+            Android-project/gradle/libs.versions.toml
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK platform 37
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0" || true
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Releasing Stereo v$VERSION"
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      # Debug-signed APK so the release asset is directly installable.
+      # TODO: add a release keystore via GitHub Secrets and switch to
+      # assembleRelease with signingConfig for a properly signed build.
+      - name: Build installable APK
+        run: ./gradlew assembleDebug assembleRelease --stacktrace
+
+      - name: Prepare release asset
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk \
+             "Stereo-v${{ steps.version.outputs.version }}.apk"
+          ls -lh Stereo-*.apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Stereo v${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          files: Android-project/Stereo-v${{ steps.version.outputs.version }}.apk
+          body: |
+            ## Stereo v${{ steps.version.outputs.version }}
+
+            Privacy-first Android music player with Liquid Glass UI.
+
+            **Install:** download the APK below and install it (allow
+            "install from unknown sources" if Android asks).
+            Note: this build is debug-signed; a properly signed release
+            build will follow once a release keystore is configured.
