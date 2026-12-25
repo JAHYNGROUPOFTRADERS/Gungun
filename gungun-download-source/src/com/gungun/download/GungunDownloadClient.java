@@ -31,7 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Lightweight DownloadClient implementation for Stealth.
+ * Lightweight DownloadClient implementation for Stereo.
  * Downloads direct HTTP audio streams with Range support and 403 fallback headers,
  * without native FFmpeg dependencies.
  */

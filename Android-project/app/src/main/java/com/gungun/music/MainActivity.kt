@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
         handleIncomingIntent(intent)
     }
 
-    /** Opens a shared or clicked Spotify link directly in Stealth. */
+    /** Opens a shared or clicked Spotify link directly in Stereo. */
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
         val text = when (intent.action) {

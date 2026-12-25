@@ -1,4 +1,4 @@
-# Stealth Implementation Status
+# Stereo Implementation Status
 
 - [x] Foundation & Gradle configuration (`com.gungun.music`, Kotlin 2.3.20, AGP 9.1.0, Media3 1.11.0, Room 2.8.5)
 - [x] Liquid Glass Design System (Dark/Light/System, 4 accents, glass components, floating nav + mini player)

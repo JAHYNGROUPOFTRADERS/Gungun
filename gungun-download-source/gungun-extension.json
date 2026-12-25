@@ -1,7 +1,7 @@
 {
   "id": "gungun.downloader",
-  "name": "Stealth Download Source",
+  "name": "Stereo Download Source",
   "version": "1.0.0",
   "entryClass": "com.gungun.download.GungunDownloadClient",
-  "description": "Lightweight pure-HTTP audio downloader for Stealth (replaces FFmpeg-based echodown)."
+  "description": "Lightweight pure-HTTP audio downloader for Stereo (replaces FFmpeg-based echodown)."
 }

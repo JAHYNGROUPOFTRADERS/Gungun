@@ -4,7 +4,7 @@ import android.content.Context
 import com.gungun.music.domain.model.Track
 
 /**
- * Contract for a third-party Stealth online music source package.
+ * Contract for a third-party Stereo online music source package.
  *
  * A package is one .apk, .jar or .zip file. It must contain:
  *  1. `gungun-extension.json` at the archive root:
@@ -12,9 +12,9 @@ import com.gungun.music.domain.model.Track
  *      "entryClass":"com.example.MySourceExtension","description":"Optional text"}
  *  2. One class named by `entryClass`, compiled into the package, that implements this interface.
  *
- * Package code can use Stealth's runtime classes ([Track], coroutines, OkHttp, org.json)
+ * Package code can use Stereo's runtime classes ([Track], coroutines, OkHttp, org.json)
  * and the Android framework. Stream resolution must return a fresh HTTPS URL each time;
- * Stealth never stores stream URLs in its database.
+ * Stereo never stores stream URLs in its database.
  */
 interface GungunMusicExtension {
     val id: String

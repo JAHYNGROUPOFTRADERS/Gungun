@@ -1,4 +1,4 @@
-# Stealth Music — Remediation Plan (PROMPT 0)
+# Stereo Music — Remediation Plan (PROMPT 0)
 
 Ordered, minimal-risk plan derived from [PROJECT_AUDIT.md](PROJECT_AUDIT.md). All work stays on a local branch (nothing pushed to GitHub until explicitly approved).
 
@@ -46,6 +46,6 @@ Ordered, minimal-risk plan derived from [PROJECT_AUDIT.md](PROJECT_AUDIT.md). Al
 ---
 
 ## Decisions Needed Before Starting Implementation
-- Confirm whether you want to remove the three bundled `.eapk` files (`saavn_music.eapk`, `youtube_music.eapk`, `echodown.eapk`) from `assets/extensions/` in **Prompt 1**, leaving Stealth local-first + manual user import.
+- Confirm whether you want to remove the three bundled `.eapk` files (`saavn_music.eapk`, `youtube_music.eapk`, `echodown.eapk`) from `assets/extensions/` in **Prompt 1**, leaving Stereo local-first + manual user import.
 - Confirm whether you have a release keystore ready or want unsigned release build + `signing.properties.example`.
 - Confirm whether you want crash reporting wired to a specific self-hosted ACRA/Sentry endpoint, or kept behind an opt-in interface until you configure one.

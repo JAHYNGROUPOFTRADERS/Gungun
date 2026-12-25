@@ -438,7 +438,7 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Opens a shared or clicked Spotify link inside Stealth with the Spotify source. */
+    /** Opens a shared or clicked Spotify link inside Stereo with the Spotify source. */
     fun openSpotifyLink(link: String) {
         val trimmed = link.trim()
         if (trimmed.isEmpty()) return

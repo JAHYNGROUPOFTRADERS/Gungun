@@ -84,11 +84,11 @@ data class LinkContent(
 )
 
 /**
- * Installs, loads and runs third-party Stealth online music extension packages.
+ * Installs, loads and runs third-party Stereo online music extension packages.
  *
  * Package files are copied into app-private storage, their manifest is validated, and their
  * entry class is loaded at runtime with a DexClassLoader. Packages are untrusted code:
- * they run inside the Stealth process, so only install packages from sources you trust.
+ * they run inside the Stereo process, so only install packages from sources you trust.
  */
 class ExtensionManager(
     private val context: Context,
@@ -170,7 +170,7 @@ class ExtensionManager(
                 if (!url.startsWith("https://github.com/")) error("Unsupported source link.")
                 val request = Request.Builder()
                     .url(url)
-                    .header("User-Agent", "Stealth")
+                    .header("User-Agent", "Stereo")
                     .build()
                 httpClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) error("Download failed (HTTP ${response.code}).")
@@ -809,7 +809,7 @@ class ExtensionManager(
     )
 
     private fun parseManifest(file: File): Manifest {
-        // 1. Check Stealth-native manifest first.
+        // 1. Check Stereo-native manifest first.
         val gungunText = ZipFile(file).use { zip ->
             zip.getEntry(MANIFEST_NAME)?.let { entry ->
                 if (entry.size > MAX_MANIFEST_BYTES) {
@@ -837,7 +837,7 @@ class ExtensionManager(
                 version = version,
                 entryClass = entryClass,
                 description = description,
-                formatLabel = "Stealth package"
+                formatLabel = "Stereo package"
             )
         }
 
@@ -873,7 +873,7 @@ class ExtensionManager(
 
     companion object {
         const val MANIFEST_NAME = "gungun-extension.json"
-        const val DISPLAY_NAME = "Stealth"
+        const val DISPLAY_NAME = "Stereo"
         const val DEFAULT_SOURCE_ID = "saavn_music"
         const val YOUTUBE_SOURCE_ID = "youtube_music"
         const val SPOTIFY_SOURCE_ID = "spotify"

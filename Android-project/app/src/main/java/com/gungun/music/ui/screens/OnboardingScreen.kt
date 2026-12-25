@@ -75,7 +75,7 @@ fun OnboardingScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_gungun_logo),
-                    contentDescription = "Stealth logo",
+                    contentDescription = "Stereo logo",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(72.dp)
@@ -83,7 +83,7 @@ fun OnboardingScreen(
                 )
 
                 Text(
-                    text = "Welcome to Stealth",
+                    text = "Welcome to Stereo",
                     style = MaterialTheme.typography.headlineLarge,
                     color = palette.primaryText,
                     textAlign = TextAlign.Center
