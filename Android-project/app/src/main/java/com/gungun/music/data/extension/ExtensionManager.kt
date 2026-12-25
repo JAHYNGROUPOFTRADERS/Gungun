@@ -293,6 +293,7 @@ class ExtensionManager(
     private fun validateArchiveIntegrity(file: File) {
         ZipFile(file).use { zip ->
             var count = 0
+            var totalUncompressed = 0L
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
@@ -303,6 +304,12 @@ class ExtensionManager(
                 val name = entry.name
                 if (name.contains("..") || name.startsWith("/")) {
                     error("Extension archive contains an unsafe path: $name")
+                }
+                if (entry.size > 0) {
+                    totalUncompressed += entry.size
+                    if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) {
+                        error("Extension archive decompresses to more than the maximum allowed size (${MAX_UNCOMPRESSED_BYTES / (1024 * 1024)} MB).")
+                    }
                 }
             }
             if (count == 0) error("Extension archive is empty.")
@@ -519,7 +526,19 @@ class ExtensionManager(
                         val target = File(outDir, libName)
                         if (!target.exists() || target.length() != entry.size) {
                             zip.getInputStream(entry).use { input ->
-                                target.outputStream().use { output -> input.copyTo(output) }
+                                target.outputStream().use { output ->
+                                    val buffer = ByteArray(8192)
+                                    var written = 0L
+                                    while (true) {
+                                        val read = input.read(buffer)
+                                        if (read <= 0) break
+                                        written += read
+                                        if (written > MAX_NATIVE_LIB_BYTES) {
+                                            error("Extension native library exceeds the maximum allowed size (${MAX_NATIVE_LIB_BYTES / (1024 * 1024)} MB).")
+                                        }
+                                        output.write(buffer, 0, read)
+                                    }
+                                }
                             }
                             target.setReadOnly()
                         }
@@ -571,11 +590,11 @@ class ExtensionManager(
                     ResolvedStream(extension.resolveStreamUrl(originalTrack))
                 }
                 val url = resolved.url.trim()
-                if (url.startsWith("https://") || url.startsWith("http://")) {
+                if (url.startsWith("https://")) {
                     OnlineResult.Success(resolved.copy(url = url))
                 } else {
                     OnlineResult.Error(
-                        message = "Extension returned no playable stream URL.",
+                        message = "Extension returned no playable HTTPS stream URL.",
                         kind = OnlineErrorKind.UNAVAILABLE
                     )
                 }
@@ -793,6 +812,9 @@ class ExtensionManager(
         // 1. Check Gungun-native manifest first.
         val gungunText = ZipFile(file).use { zip ->
             zip.getEntry(MANIFEST_NAME)?.let { entry ->
+                if (entry.size > MAX_MANIFEST_BYTES) {
+                    error("Extension manifest exceeds the maximum allowed size.")
+                }
                 zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
             }
         }
@@ -860,5 +882,8 @@ class ExtensionManager(
         const val SPOTIFY_SOURCE_URL = "$SOURCE_RELEASE_BASE/spotify-source.eapk"
         private const val MAX_PACKAGE_BYTES = 50L * 1024L * 1024L
         private const val MAX_ARCHIVE_ENTRIES = 5_000
+        private const val MAX_UNCOMPRESSED_BYTES = 200L * 1024L * 1024L
+        private const val MAX_NATIVE_LIB_BYTES = 50L * 1024L * 1024L
+        private const val MAX_MANIFEST_BYTES = 1L * 1024L * 1024L
     }
 }

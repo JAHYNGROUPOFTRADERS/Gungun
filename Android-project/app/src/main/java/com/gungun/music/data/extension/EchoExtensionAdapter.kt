@@ -287,7 +287,7 @@ class EchoExtensionAdapter(
                         .filterIsInstance<Streamable.Source.Http>()
                         .filter { !it.isVideo && !it.isLive }
                         .filter {
-                            it.request.url.startsWith("https://") || it.request.url.startsWith("http://")
+                            it.request.url.startsWith("https://")
                         }
                         .sortedWith(
                             compareByDescending<Streamable.Source.Http> { isPreferredM4a(it) }
@@ -822,6 +822,7 @@ data class EchoManifestMeta(
  * without needing external APK parsing libraries.
  */
 object EchoManifestParser {
+    private const val MAX_MANIFEST_BYTES = 5L * 1024L * 1024L
     private const val CHUNK_STRING_POOL = 0x0001
     private const val CHUNK_START_ELEMENT = 0x0102
     private const val TYPE_STRING = 0x03
@@ -829,7 +830,20 @@ object EchoManifestParser {
     fun parse(file: File): EchoManifestMeta? {
         val bytes = ZipFile(file).use { zip ->
             val entry = zip.getEntry("AndroidManifest.xml") ?: return null
-            zip.getInputStream(entry).use { it.readBytes() }
+            if (entry.size > MAX_MANIFEST_BYTES) return null
+            zip.getInputStream(entry).use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    total += read
+                    if (total > MAX_MANIFEST_BYTES) return null
+                    out.write(buffer, 0, read)
+                }
+                out.toByteArray()
+            }
         }
         if (bytes.size < 8) return null
 
