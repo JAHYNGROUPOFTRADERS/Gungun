@@ -1,6 +1,7 @@
 package com.gungun.music.ui.components
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -59,6 +61,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.CopyOnWriteArrayList
+
+private const val SPOTIFY_MOBILE_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36"
+
+/** True when [url] is a Google sign-in page, which Google blocks inside app WebViews. */
+private fun isGoogleAuthUrl(url: String): Boolean {
+    val host = runCatching { Uri.parse(url).host }.getOrNull()?.lowercase() ?: return false
+    return host == "accounts.google.com" ||
+        host.endsWith(".accounts.google.com") ||
+        host == "accounts.youtube.com" ||
+        host == "myaccount.google.com"
+}
 
 /**
  * Decodes an inline `data:text/html` URL (base64 or URL-encoded) into plain HTML.
@@ -97,12 +111,14 @@ fun EchoWebViewLoginDialog(
     onError: (String) -> Unit
 ) {
     val palette = GungunTheme.palette
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
     var completingSignIn by remember { mutableStateOf(false) }
     var inFlight by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var googleBlocked by remember { mutableStateOf(false) }
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
     val intercepted = remember { CopyOnWriteArrayList<NetworkRequest>() }
 
@@ -311,15 +327,16 @@ fun EchoWebViewLoginDialog(
                             settings.allowContentAccess = false
                             settings.cacheMode =
                                 if (request.dontCache) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
+                            val spotifyFlow = request.stopUrlRegex.pattern.contains("spotify", ignoreCase = true)
                             val initialUserAgent = request.initialUrl.headers.entries
                                 .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
                                 ?.value
-                            if (!initialUserAgent.isNullOrBlank()) {
-                                settings.userAgentString = initialUserAgent
-                            } else if (request.stopUrlRegex.pattern.contains("spotify", ignoreCase = true)) {
-                                // Spotify's web pages expect a desktop browser user agent.
-                                settings.userAgentString =
-                                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                            settings.userAgentString = when {
+                                // Spotify's accounts page rejects desktop user agents on phones, so
+                                // present the sign-in page as the phone's Chrome browser.
+                                spotifyFlow -> SPOTIFY_MOBILE_USER_AGENT
+                                !initialUserAgent.isNullOrBlank() -> initialUserAgent
+                                else -> settings.userAgentString
                             }
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
@@ -336,6 +353,12 @@ fun EchoWebViewLoginDialog(
                                         }
                                     }
                                     val u = url ?: return
+                                    if (isGoogleAuthUrl(u)) {
+                                        googleBlocked = true
+                                        loading = false
+                                        view?.stopLoading()
+                                        return
+                                    }
                                     if (request.stopUrlRegex.containsMatchIn(u)) {
                                         completingSignIn = true
                                         if (request !is WebViewRequest.Evaluate) {
@@ -394,6 +417,13 @@ fun EchoWebViewLoginDialog(
                                     resourceRequest: WebResourceRequest?
                                 ): Boolean {
                                     val u = resourceRequest?.url?.toString() ?: return false
+                                    if (isGoogleAuthUrl(u)) {
+                                        // Google blocks OAuth inside embedded WebViews. Stop the
+                                        // navigation and explain how to sign in instead.
+                                        loading = false
+                                        googleBlocked = true
+                                        return true
+                                    }
                                     if (request is WebViewRequest.Headers &&
                                         request.interceptUrlRegex.containsMatchIn(u)
                                     ) {
@@ -511,6 +541,66 @@ fun EchoWebViewLoginDialog(
                                             view.loadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null)
                                         } else {
                                             view.reload()
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                googleBlocked.takeIf { it }?.let {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(palette.background),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlassCard(elevated = true) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(
+                                    horizontal = GungunSpacing.lg,
+                                    vertical = GungunSpacing.md
+                                )
+                            ) {
+                                Text(
+                                    text = "Google sign-in does not work in apps",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.primaryText,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(GungunSpacing.xs))
+                                Text(
+                                    text = "Google blocks its sign-in page inside apps. Go back and sign in with your Spotify email and password instead. If your Spotify account was made with Google, first set a password at spotify.com/password-reset.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.secondaryText,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(GungunSpacing.md))
+                                GlassButton(
+                                    text = "Back to sign in",
+                                    primary = true,
+                                    onClick = {
+                                        googleBlocked = false
+                                        loading = true
+                                        val view = webViewRef.value
+                                        if (view != null && view.canGoBack()) view.goBack()
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(GungunSpacing.xs))
+                                GlassButton(
+                                    text = "Open password reset page",
+                                    primary = false,
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse("https://www.spotify.com/password-reset")
+                                                )
+                                            )
                                         }
                                     }
                                 )
