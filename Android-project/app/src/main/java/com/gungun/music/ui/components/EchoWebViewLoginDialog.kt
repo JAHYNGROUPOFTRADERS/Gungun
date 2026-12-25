@@ -327,8 +327,13 @@ fun EchoWebViewLoginDialog(
                                 }
                             }
 
-                            val extraHeaders = request.initialUrl.headers.filterKeys {
-                                !it.equals("User-Agent", ignoreCase = true)
+                            // WebView ignores extra headers on non-HTTP URLs such as data: login pages.
+                            val extraHeaders = if (request.initialUrl.url.startsWith("http", ignoreCase = true)) {
+                                request.initialUrl.headers.filterKeys {
+                                    !it.equals("User-Agent", ignoreCase = true)
+                                }
+                            } else {
+                                emptyMap()
                             }
                             loadUrl(request.initialUrl.url, extraHeaders)
                         }

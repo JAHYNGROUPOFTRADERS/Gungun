@@ -118,21 +118,25 @@ class EchoExtensionAdapter(
     private fun clearScopedCookies() {
         runCatching {
             val initialUrl = (client as? LoginClient.WebView)?.webViewRequest?.initialUrl?.url ?: return
-            val host = android.net.Uri.parse(initialUrl).host?.lowercase()?.takeIf { it.isNotBlank() } ?: return
+            val host = android.net.Uri.parse(initialUrl).host?.lowercase()?.takeIf { it.isNotBlank() }
+            // Some sources (for example Spotify) start login on a data: page, so host is null.
+            // Fall back to the extension id to find the origins to clear.
+            val key = "${host.orEmpty()} ${id.lowercase()}"
             val origins = buildSet {
-                add("https://$host")
+                host?.let { add("https://$it") }
                 when {
-                    host.contains("youtube.com") -> {
+                    key.contains("youtube") -> {
                         add("https://music.youtube.com")
                         add("https://www.youtube.com")
                     }
-                    host.contains("spotify.com") -> {
+                    key.contains("spotify") -> {
                         add("https://accounts.spotify.com")
                         add("https://open.spotify.com")
                         add("https://www.spotify.com")
                     }
                 }
             }
+            if (origins.isEmpty()) return
             val cm = CookieManager.getInstance()
             for (origin in origins) {
                 val raw = cm.getCookie(origin).orEmpty()
