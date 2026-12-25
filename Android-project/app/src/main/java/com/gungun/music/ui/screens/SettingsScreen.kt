@@ -393,7 +393,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
                     Text("Sources Guide", style = MaterialTheme.typography.titleMedium, color = palette.accent)
                     Text(
-                        text = "Download Gungun extension sources (.eapk) from the Gungun-Sources GitHub releases page, then install them in the Explore tab.",
+                        text = "Download Stealth extension sources (.eapk) from the Gungun-Sources GitHub releases page, then install them in the Explore tab.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.secondaryText
                     )

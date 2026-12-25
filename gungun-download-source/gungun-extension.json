@@ -1,7 +1,7 @@
 {
   "id": "gungun.downloader",
-  "name": "Gungun Download Source",
+  "name": "Stealth Download Source",
   "version": "1.0.0",
   "entryClass": "com.gungun.download.GungunDownloadClient",
-  "description": "Lightweight pure-HTTP audio downloader for Gungun (replaces FFmpeg-based echodown)."
+  "description": "Lightweight pure-HTTP audio downloader for Stealth (replaces FFmpeg-based echodown)."
 }

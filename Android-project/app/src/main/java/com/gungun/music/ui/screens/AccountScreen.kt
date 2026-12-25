@@ -250,7 +250,7 @@ fun AccountScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_gungun_logo),
-                            contentDescription = "Gungun logo",
+                            contentDescription = "Stealth logo",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(56.dp)
@@ -258,7 +258,7 @@ fun AccountScreen(
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Gungun",
+                                text = "Stealth",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = palette.primaryText
                             )

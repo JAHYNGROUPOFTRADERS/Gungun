@@ -102,7 +102,7 @@ fun SplashScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_gungun_logo),
-                    contentDescription = "Gungun logo",
+                    contentDescription = "Stealth logo",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(116.dp)
@@ -111,7 +111,7 @@ fun SplashScreen(
             }
             Spacer(modifier = Modifier.height(GungunSpacing.lg))
             Text(
-                text = "Gungun",
+                text = "Stealth",
                 style = MaterialTheme.typography.displayLarge,
                 color = palette.primaryText
             )

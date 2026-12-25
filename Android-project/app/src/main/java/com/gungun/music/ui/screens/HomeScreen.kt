@@ -163,7 +163,7 @@ fun HomeScreen(
                     EmptyState(
                         icon = Icons.Rounded.LibraryMusic,
                         title = "Audio permission needed",
-                        message = "Allow Gungun to discover songs stored on your device. No internet or account required.",
+                        message = "Allow Stealth to discover songs stored on your device. No internet or account required.",
                         actionLabel = "Allow Audio Access",
                         onActionClick = onRequestPermission
                     )

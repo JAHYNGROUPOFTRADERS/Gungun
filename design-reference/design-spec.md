@@ -1,9 +1,9 @@
-# Gungun — Design Spec
+# Stealth — Design Spec
 
 > Android music app design specification (planning draft).
 
 ## 1. Brand & Visual Direction
-- **App Name:** Gungun
+- **App Name:** Stealth
 - **Platform:** Android
 - **Theme:** Light / Dark / System (TBD)
 - **Mood / Style:** (e.g., minimal, expressive, warm, glassmorphic, Material 3)

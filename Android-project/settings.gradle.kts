@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Gungun"
+rootProject.name = "Stealth"
 include(":app")
