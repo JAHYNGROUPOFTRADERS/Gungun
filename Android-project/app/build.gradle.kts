@@ -16,15 +16,16 @@ android {
         applicationId = "com.gungun.music"
         minSdk = 26
         targetSdk = 37
-        versionCode = 18
-        versionName = "2.5.3"
+        versionCode = 19
+        versionName = "2.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -51,6 +52,10 @@ configurations.all {
             "org.jetbrains.kotlin:kotlin-stdlib-common:2.3.20"
         )
     }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
