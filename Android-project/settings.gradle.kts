@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Stealth"
+rootProject.name = "Stereo"
 include(":app")

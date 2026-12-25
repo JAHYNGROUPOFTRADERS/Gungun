@@ -99,7 +99,7 @@ private fun decodeDataHtmlUrl(url: String): String? {
  * Full-screen WebView sign-in screen driven by an Echo [WebViewRequest] (`Cookie`, `Headers`, or `Evaluate`).
  * It renders as an in-app overlay in the Activity window (not a Compose Dialog, where WebView can stay
  * blank on some devices). Intercepts background requests, retries safely when cookies are not yet ready,
- * and automatically closes back into Stealth as soon as sign-in completes without leaving the user on the website.
+ * and automatically closes back into Stereo as soon as sign-in completes without leaving the user on the website.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -615,7 +615,7 @@ fun EchoWebViewLoginDialog(
                 }
 
                 // Covers the external website as soon as post-login redirect hits stopUrlRegex,
-                // returning the user directly back into Stealth.
+                // returning the user directly back into Stereo.
                 if (completingSignIn) {
                     Box(
                         modifier = Modifier
@@ -632,7 +632,7 @@ fun EchoWebViewLoginDialog(
                                 CircularProgressIndicator(color = palette.accent)
                                 Spacer(modifier = Modifier.height(GungunSpacing.md))
                                 Text(
-                                    text = "Returning to Stealth…",
+                                    text = "Returning to Stereo…",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.primaryText
                                 )

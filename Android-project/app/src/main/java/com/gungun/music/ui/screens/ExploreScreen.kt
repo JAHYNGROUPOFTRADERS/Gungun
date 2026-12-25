@@ -181,7 +181,7 @@ fun ExploreScreen(
             },
             text = {
                 Text(
-                    text = "Stealth will load this source to bring online music. Only add sources you trust.",
+                    text = "Stereo will load this source to bring online music. Only add sources you trust.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.secondaryText
                 )
@@ -485,7 +485,7 @@ fun ExploreScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Stealth",
+                        text = "Stereo",
                         style = MaterialTheme.typography.displayLarge,
                         color = palette.primaryText,
                         maxLines = 1,

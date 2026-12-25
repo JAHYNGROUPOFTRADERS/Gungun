@@ -1,4 +1,4 @@
-# Stealth Music — Third-Party Dependency & License Inventory (PROMPT 0)
+# Stereo Music — Third-Party Dependency & License Inventory (PROMPT 0)
 
 Verified from `Android-project/gradle/libs.versions.toml`, `Android-project/app/build.gradle.kts`, Maven POM metadata in `~/.gradle/caches`, and bundled `.eapk` archive contents.
 
@@ -39,7 +39,7 @@ Verified from `Android-project/gradle/libs.versions.toml`, `Android-project/app/
 | Dependency | Declared Version | Notes | License |
 |---|---|---|---|
 | `org.jetbrains.kotlinx:kotlinx-serialization-json-jvm` | `1.9.0` | Used by Echo models | Apache-2.0 |
-| `org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm` | `1.10.2` | Overridden to `1.11.0` by Stealth | Apache-2.0 |
+| `org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm` | `1.10.2` | Overridden to `1.11.0` by Stereo | Apache-2.0 |
 | `com.squareup.okhttp3:okhttp-android` | `5.1.0` | Also used directly in `ExtensionManager` & via Coil | Apache-2.0 |
 | `com.google.protobuf:protobuf-java` | `4.32.0` | Contributes significantly to unminified DEX size | BSD-3-Clause |
 | `org.jetbrains.kotlin:kotlin-stdlib` | `2.2.10` | Forced to `2.3.20` in `app/build.gradle.kts` | Apache-2.0 |
@@ -58,5 +58,5 @@ Verified from `Android-project/gradle/libs.versions.toml`, `Android-project/app/
 
 ## 4. Recommendations for Prompt 1
 - Remove the three bundled `.eapk` files from production builds (keep the modular loader for explicit user-supplied extensions with manifest validation + consent dialog).
-- Verify whether `dev.brahmkshatriya.echo:common-android:1.0.0` (Unabandon Public License) aligns with your intended license and distribution model; if not, replace the Echo adapter with Stealth's own clean `GungunMusicExtension` interface only.
+- Verify whether `dev.brahmkshatriya.echo:common-android:1.0.0` (Unabandon Public License) aligns with your intended license and distribution model; if not, replace the Echo adapter with Stereo's own clean `GungunMusicExtension` interface only.
 - Ship verified dependency versions & license texts in `Settings > Open Source Licenses`.

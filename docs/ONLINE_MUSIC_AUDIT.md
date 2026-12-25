@@ -1,4 +1,4 @@
-# Online Music Audit — Stealth
+# Online Music Audit — Stereo
 
 ## Current Architecture
 - `domain/model/MusicModels.kt` defines `SourceType` (`LOCAL`, `EXTENSION`) and `Track.isOnline`.
