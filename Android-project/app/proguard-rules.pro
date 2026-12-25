@@ -7,3 +7,9 @@
 -keep interface com.gungun.music.extension.** { *; }
 -keep class com.gungun.music.extension.** { *; }
 -keepattributes Signature, InnerClasses, EnclosingMethod
+
+# Remove debug/verbose logging from release builds (privacy: perf logs include track titles)
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

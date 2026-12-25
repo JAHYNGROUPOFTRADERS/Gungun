@@ -126,6 +126,20 @@ fun GungunBackground(
                 radius = w * 0.85f,
                 center = Offset(w * 0.24f, h * 0.84f)
             )
+            // Vignette: deepens edges so glass panels and text pop
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        (if (palette.isDark) Color.Black else palette.backgroundSecondary)
+                            .copy(alpha = if (palette.isDark) 0.34f else 0.20f)
+                    ),
+                    center = Offset(w * 0.5f, h * 0.42f),
+                    radius = maxOf(w, h) * 0.78f
+                ),
+                topLeft = Offset.Zero,
+                size = size
+            )
             // Soft diagonal glass light streak
             drawRect(
                 brush = Brush.linearGradient(
@@ -314,6 +328,30 @@ fun GlassCard(
                     )
                 )
         )
+        // Bottom refraction rim: light bending through the lower glass edge
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            palette.accent.copy(alpha = if (palette.isDark) 0.28f else 0.18f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        // Pressed state: brief sheen lift so taps feel like touching real glass
+        if (pressed && onClick != null) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.10f))
+            )
+        }
         if (GungunTheme.glassTexture) {
             GlassGrainOverlay(
                 modifier = Modifier.matchParentSize(),
@@ -378,6 +416,14 @@ fun GlassButton(
             )
             .clip(shape)
             .background(bgBrush)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (primary) 0.22f else if (palette.isDark) 0.10f else 0.35f),
+                        Color.Transparent
+                    )
+                )
+            )
             .border(1.dp, border, shape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = GungunSpacing.lg),

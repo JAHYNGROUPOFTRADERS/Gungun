@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExtensionEntity::class
     ],
     version = 2,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class GungunDatabase : RoomDatabase() {
     abstract fun trackDao(): TrackDao
