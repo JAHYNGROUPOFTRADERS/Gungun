@@ -79,6 +79,7 @@ fun GungunBackground(
     } else {
         if (palette.isDark) 0.16f + 0.24f * glass else 0.26f + 0.30f * glass
     }
+    val useGrain = GungunTheme.glassTexture
     val primaryOrb = (ambientTint ?: palette.orbPrimary).copy(alpha = orbAlpha)
     val secondaryOrb = palette.orbSecondary.copy(alpha = orbAlpha * 0.85f)
     val tertiaryOrb = palette.orbTertiary.copy(alpha = orbAlpha * 0.65f)
@@ -154,7 +155,45 @@ fun GungunBackground(
                 size = size
             )
         }
+        // Fine grain texture that gives the liquid glass surface a real material feel
+        if (useGrain) {
+            GlassGrainOverlay(modifier = Modifier.fillMaxSize(), alpha = 0.85f)
+        }
         content()
+    }
+}
+
+/**
+ * Draws a fine, deterministic grain over a glass surface. The dots read as frosted
+ * glass texture and scale with the Liquid Glass intensity.
+ */
+@Composable
+fun GlassGrainOverlay(
+    modifier: Modifier = Modifier,
+    alpha: Float = 1f
+) {
+    val palette = GungunTheme.palette
+    val glass = GungunTheme.glassIntensity
+    Canvas(modifier = modifier) {
+        val count = ((size.width * size.height) / 240f).toInt().coerceIn(60, 1100)
+        var seed = 0x1F3D5B79
+        val dotRadius = 0.9.dp.toPx()
+        val base = if (palette.isDark) Color.White else Color(0xFF15161A)
+        val strength = (0.55f + 0.45f * glass) * alpha
+        repeat(count) {
+            seed = seed * 1103515245 + 12345
+            val rx = ((seed ushr 8) and 0xFFFF) / 65535f
+            seed = seed * 1103515245 + 12345
+            val ry = ((seed ushr 8) and 0xFFFF) / 65535f
+            seed = seed * 1103515245 + 12345
+            val tone = ((seed ushr 4) and 0x1F) / 31f
+            val dotAlpha = ((if (tone > 0.5f) 0.10f else 0.045f) * strength).coerceIn(0f, 0.4f)
+            drawCircle(
+                color = base.copy(alpha = dotAlpha),
+                radius = dotRadius,
+                center = Offset(rx * size.width, ry * size.height)
+            )
+        }
     }
 }
 
@@ -259,6 +298,28 @@ fun GlassCard(
                     )
                 )
         )
+        // Inner top rim light, like light catching the edge of thick glass
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (palette.isDark) 0.34f else 0.85f),
+                            Color.White.copy(alpha = 0.10f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        if (GungunTheme.glassTexture) {
+            GlassGrainOverlay(
+                modifier = Modifier.matchParentSize(),
+                alpha = if (isClear) 0.65f else 0.9f
+            )
+        }
         Box(
             modifier = Modifier.padding(contentPadding),
             content = content

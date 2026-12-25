@@ -296,6 +296,8 @@ val LocalGungunPalette = staticCompositionLocalOf { darkPalette(GungunAccentPres
 val LocalReducedMotion = staticCompositionLocalOf { false }
 val LocalGlassIntensity = staticCompositionLocalOf { 0.7f }
 val LocalGlassStyle = staticCompositionLocalOf { GungunGlassStyle.FROSTED }
+val LocalGlassTexture = staticCompositionLocalOf { true }
+val LocalSliderSections = staticCompositionLocalOf { true }
 
 object GungunTheme {
     val palette: GungunPalette
@@ -306,6 +308,10 @@ object GungunTheme {
         @Composable get() = LocalGlassIntensity.current
     val glassStyle: GungunGlassStyle
         @Composable get() = LocalGlassStyle.current
+    val glassTexture: Boolean
+        @Composable get() = LocalGlassTexture.current
+    val sliderSections: Boolean
+        @Composable get() = LocalSliderSections.current
 }
 
 @Composable
@@ -315,6 +321,8 @@ fun GungunLiquidGlassTheme(
     reducedMotion: Boolean = false,
     glassIntensity: Float = 0.7f,
     glassStyle: GungunGlassStyle = GungunGlassStyle.FROSTED,
+    glassTexture: Boolean = true,
+    sliderSections: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val clampedGlass = glassIntensity.coerceIn(0f, 1f)
@@ -363,7 +371,9 @@ fun GungunLiquidGlassTheme(
         LocalGungunPalette provides palette,
         LocalReducedMotion provides reducedMotion,
         LocalGlassIntensity provides clampedGlass,
-        LocalGlassStyle provides glassStyle
+        LocalGlassStyle provides glassStyle,
+        LocalGlassTexture provides glassTexture,
+        LocalSliderSections provides sliderSections
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

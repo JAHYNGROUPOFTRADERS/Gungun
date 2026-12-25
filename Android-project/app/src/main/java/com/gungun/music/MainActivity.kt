@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.navigation.compose.NavHost
@@ -137,6 +138,10 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
     }
 
     val context = LocalContext.current
+    val rootView = LocalView.current
+    LaunchedEffect(settings.keepScreenOn, playback.isPlaying) {
+        rootView.keepScreenOn = settings.keepScreenOn && playback.isPlaying
+    }
     val audioPermission = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_AUDIO
@@ -182,7 +187,9 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
         accentPreset = settings.accentPreset,
         reducedMotion = settings.reducedMotion,
         glassIntensity = settings.glassIntensity,
-        glassStyle = settings.glassStyle
+        glassStyle = settings.glassStyle,
+        glassTexture = settings.glassTexture,
+        sliderSections = settings.sliderSections
     ) {
         var showSplash by rememberSaveable { mutableStateOf(true) }
         if (showSplash) {
@@ -286,6 +293,9 @@ private fun GungunAppRoot(viewModel: GungunViewModel) {
                             onSetGlassIntensity = viewModel::setGlassIntensity,
                             onSetGlassStyle = viewModel::setGlassStyle,
                             onSetReducedMotion = viewModel::setReducedMotion,
+                            onSetGlassTexture = viewModel::setGlassTexture,
+                            onSetSliderSections = viewModel::setSliderSections,
+                            onSetKeepScreenOn = viewModel::setKeepScreenOn,
                             onSetDynamicAlbumTint = viewModel::setDynamicAlbumTint,
                             onSetGaplessPlayback = viewModel::setGaplessPlayback,
                             onScanLibrary = { if (hasAudioPermission) viewModel.scanLocalMusic() else requestPermissions() },

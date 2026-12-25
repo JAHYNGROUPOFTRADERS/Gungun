@@ -27,6 +27,9 @@ class GungunPreferences(private val context: Context) {
         val GLASS_INTENSITY = floatPreferencesKey("glass_intensity")
         val GLASS_STYLE = stringPreferencesKey("glass_style")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val GLASS_TEXTURE = booleanPreferencesKey("glass_texture")
+        val SLIDER_SECTIONS = booleanPreferencesKey("slider_sections")
+        val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val DYNAMIC_ALBUM_TINT = booleanPreferencesKey("dynamic_album_tint")
         val SHUFFLE_MODE = stringPreferencesKey("shuffle_mode")
         val AVOID_RECENT_HOURS = intPreferencesKey("avoid_recent_hours")
@@ -58,6 +61,9 @@ class GungunPreferences(private val context: Context) {
                 ?.let { runCatching { GungunGlassStyle.valueOf(it) }.getOrNull() }
                 ?: GungunGlassStyle.FROSTED,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
+            glassTexture = prefs[Keys.GLASS_TEXTURE] ?: true,
+            sliderSections = prefs[Keys.SLIDER_SECTIONS] ?: true,
+            keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: true,
             dynamicAlbumTint = prefs[Keys.DYNAMIC_ALBUM_TINT] ?: true,
             shuffleMode = prefs[Keys.SHUFFLE_MODE]
                 ?.let { runCatching { ShuffleMode.valueOf(it) }.getOrNull() }
@@ -118,6 +124,18 @@ class GungunPreferences(private val context: Context) {
 
     suspend fun setReducedMotion(enabled: Boolean) {
         context.gungunDataStore.edit { it[Keys.REDUCED_MOTION] = enabled }
+    }
+
+    suspend fun setGlassTexture(enabled: Boolean) {
+        context.gungunDataStore.edit { it[Keys.GLASS_TEXTURE] = enabled }
+    }
+
+    suspend fun setSliderSections(enabled: Boolean) {
+        context.gungunDataStore.edit { it[Keys.SLIDER_SECTIONS] = enabled }
+    }
+
+    suspend fun setKeepScreenOn(enabled: Boolean) {
+        context.gungunDataStore.edit { it[Keys.KEEP_SCREEN_ON] = enabled }
     }
 
     suspend fun setDynamicAlbumTint(enabled: Boolean) {

@@ -803,6 +803,18 @@ class GungunViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { preferences.setReducedMotion(enabled) }
     }
 
+    fun setGlassTexture(enabled: Boolean) {
+        viewModelScope.launch { preferences.setGlassTexture(enabled) }
+    }
+
+    fun setSliderSections(enabled: Boolean) {
+        viewModelScope.launch { preferences.setSliderSections(enabled) }
+    }
+
+    fun setKeepScreenOn(enabled: Boolean) {
+        viewModelScope.launch { preferences.setKeepScreenOn(enabled) }
+    }
+
     fun setDynamicAlbumTint(enabled: Boolean) {
         viewModelScope.launch { preferences.setDynamicAlbumTint(enabled) }
     }

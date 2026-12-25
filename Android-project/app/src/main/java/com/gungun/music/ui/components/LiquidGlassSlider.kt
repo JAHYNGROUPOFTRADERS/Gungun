@@ -37,6 +37,8 @@ fun LiquidGlassSlider(
     onValueChangeFinished: (() -> Unit)? = null
 ) {
     val palette = GungunTheme.palette
+    val showSections = GungunTheme.sliderSections
+    val coarse = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     val coerced = value.coerceIn(valueRange.start, valueRange.endInclusive)
     val range = valueRange.endInclusive - valueRange.start
@@ -72,7 +74,13 @@ fun LiquidGlassSlider(
                     },
                     onHorizontalDrag = { change, _ ->
                         change.consume()
-                        emit(fractionAt(change.position.x, size.width))
+                        val next = fractionAt(change.position.x, size.width)
+                        if (showSections) {
+                            val prevStep = (latestFraction * 4f).toInt()
+                            val nextStep = (next * 4f).toInt()
+                            if (prevStep != nextStep) coarse.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        }
+                        emit(next)
                     },
                     onDragEnd = {
                         dragging = false
@@ -149,6 +157,25 @@ fun LiquidGlassSlider(
                 size = Size((fillWidth - 16.dp.toPx()).coerceAtLeast(0f), 2.dp.toPx()),
                 cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
             )
+
+            // Four-section glass notches (25%, 50%, 75%) so the track reads as 4 clear parts
+            if (showSections) {
+                for (i in 1..3) {
+                    val x = pad + usableWidth * (i / 4f)
+                    val passed = shownFraction >= (i / 4f)
+                    drawRoundRect(
+                        color = if (passed) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.34f),
+                        topLeft = Offset(x - 0.75.dp.toPx(), trackTop + 4.dp.toPx()),
+                        size = Size(1.5.dp.toPx(), trackHeight - 8.dp.toPx()),
+                        cornerRadius = CornerRadius(0.75.dp.toPx(), 0.75.dp.toPx())
+                    )
+                    drawCircle(
+                        color = if (passed) palette.accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.30f),
+                        radius = 2.dp.toPx(),
+                        center = Offset(x, centerY + trackHeight / 2f + 4.5.dp.toPx())
+                    )
+                }
+            }
 
             // Thumb ambient glow
             drawCircle(

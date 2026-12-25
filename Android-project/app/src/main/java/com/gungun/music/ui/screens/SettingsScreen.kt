@@ -62,6 +62,9 @@ fun SettingsScreen(
     onSetGlassIntensity: (Float) -> Unit,
     onSetGlassStyle: (GungunGlassStyle) -> Unit,
     onSetReducedMotion: (Boolean) -> Unit,
+    onSetGlassTexture: (Boolean) -> Unit,
+    onSetSliderSections: (Boolean) -> Unit,
+    onSetKeepScreenOn: (Boolean) -> Unit,
     onSetDynamicAlbumTint: (Boolean) -> Unit,
     onSetGaplessPlayback: (Boolean) -> Unit,
     onScanLibrary: () -> Unit,
@@ -178,6 +181,8 @@ fun SettingsScreen(
 
                     SettingSwitchRow("Dynamic album tint", settings.dynamicAlbumTint, onSetDynamicAlbumTint)
                     SettingSwitchRow("Reduced motion", settings.reducedMotion, onSetReducedMotion)
+                    SettingSwitchRow("Glass grain texture", settings.glassTexture, onSetGlassTexture)
+                    SettingSwitchRow("4-section slider marks", settings.sliderSections, onSetSliderSections)
                 }
             }
         }
@@ -317,6 +322,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(GungunSpacing.sm)) {
                     Text("Playback", style = MaterialTheme.typography.titleMedium, color = palette.accent)
                     SettingSwitchRow("Gapless playback", settings.gaplessPlayback, onSetGaplessPlayback)
+                    SettingSwitchRow("Keep screen on while playing", settings.keepScreenOn, onSetKeepScreenOn)
                     GlassButton(
                         text = "Configure Smart Shuffle (${settings.shuffleMode.name.lowercase().replaceFirstChar { it.uppercase() }})",
                         onClick = onOpenSmartShuffle,

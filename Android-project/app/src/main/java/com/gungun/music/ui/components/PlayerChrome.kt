@@ -78,6 +78,7 @@ fun GungunMiniPlayer(
     } else 0f
 
     val shape = RoundedCornerShape(GungunRadii.xl)
+    val showSections = GungunTheme.sliderSections
     val glass = GungunTheme.glassIntensity
     val isClear = GungunTheme.glassStyle == GungunGlassStyle.CLEAR
     val topAlpha = if (isClear) 0.16f + 0.12f * glass else 0.62f + 0.20f * (1f - glass)
@@ -220,6 +221,17 @@ fun GungunMiniPlayer(
                     size = Size(fillW.coerceAtLeast(h), h),
                     cornerRadius = radius
                 )
+            }
+            if (showSections) {
+                for (i in 1..3) {
+                    val x = size.width * (i / 4f)
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.40f),
+                        topLeft = Offset(x - 0.5.dp.toPx(), 0f),
+                        size = Size(1.dp.toPx(), h),
+                        cornerRadius = CornerRadius(0.5.dp.toPx(), 0.5.dp.toPx())
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
