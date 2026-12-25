@@ -76,7 +76,6 @@ import com.gungun.music.domain.model.SourceCollection
 import com.gungun.music.domain.model.Track
 import com.gungun.music.ui.OnlineUiState
 import com.gungun.music.ui.components.AlbumArtwork
-import com.gungun.music.ui.components.EchoWebViewLoginDialog
 import com.gungun.music.ui.components.EmptyState
 import com.gungun.music.ui.components.ErrorState
 import com.gungun.music.ui.components.GlassButton
@@ -89,8 +88,6 @@ import com.gungun.music.ui.theme.GungunMonoStyle
 import com.gungun.music.ui.theme.GungunRadii
 import com.gungun.music.ui.theme.GungunSpacing
 import com.gungun.music.ui.theme.GungunTheme
-import dev.brahmkshatriya.echo.common.helpers.WebViewRequest
-import dev.brahmkshatriya.echo.common.models.User
 
 private const val SOURCE_RELEASE_BASE =
     "https://github.com/JAHYNGROUPOFTRADERS/Gungun-Sources/releases/latest/download"
@@ -128,8 +125,7 @@ fun ExploreScreen(
     onConfirmPendingInstall: () -> Unit,
     onCancelPendingInstall: () -> Unit,
     onSelectSource: (String) -> Unit,
-    onGetLoginRequest: (String) -> WebViewRequest<List<User>>?,
-    onCompleteLogin: (String, User) -> Unit,
+    onRequestLogin: (String) -> Boolean,
     onSignOutSource: (String) -> Unit,
     onOpenCollection: (SourceCollection) -> Unit,
     onCloseCollection: () -> Unit,
@@ -147,30 +143,12 @@ fun ExploreScreen(
     var showManageDialog by remember { mutableStateOf(false) }
     var showAddSourceDialog by remember { mutableStateOf(false) }
     var ytFilter by remember { mutableStateOf(YtFilterChip.ALL) }
-    var loginRequest by remember { mutableStateOf<Pair<String, WebViewRequest<List<User>>>?>(null) }
     var loginError by remember { mutableStateOf<String?>(null) }
 
     val installLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) onInstallExtension(uri)
-    }
-
-    // WebView login dialog for sources that support sign-in.
-    loginRequest?.let { (sourceId, req) ->
-        EchoWebViewLoginDialog(
-            title = "Sign in",
-            request = req,
-            onSuccess = { user ->
-                loginRequest = null
-                onCompleteLogin(sourceId, user)
-            },
-            onDismiss = { loginRequest = null },
-            onError = { msg ->
-                loginRequest = null
-                loginError = msg
-            }
-        )
     }
 
     loginError?.let { msg ->
@@ -558,9 +536,9 @@ fun ExploreScreen(
                                         .clip(RoundedCornerShape(GungunRadii.pill))
                                         .background(palette.accent)
                                         .clickable {
-                                            val req = onGetLoginRequest(activeSource.id)
-                                            if (req != null) loginRequest = activeSource.id to req
-                                            else loginError = "Sign-in is not ready yet. Please try again."
+                                            if (!onRequestLogin(activeSource.id)) {
+                                                loginError = "Sign-in is not ready yet. Please try again."
+                                            }
                                         }
                                         .padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
@@ -610,10 +588,7 @@ fun ExploreScreen(
                                         leadingIcon = { Icon(Icons.Rounded.AccountCircle, contentDescription = null) },
                                         onClick = {
                                             showMenu = false
-                                            val req = onGetLoginRequest(activeSource.id)
-                                            if (req != null) {
-                                                loginRequest = activeSource.id to req
-                                            } else {
+                                            if (!onRequestLogin(activeSource.id)) {
                                                 loginError = "Sign-in is not ready yet. Please try again."
                                             }
                                         }
@@ -806,9 +781,9 @@ fun ExploreScreen(
                                 text = "Sign in",
                                 primary = true,
                                 onClick = {
-                                    val req = onGetLoginRequest(activeSource.id)
-                                    if (req != null) loginRequest = activeSource.id to req
-                                    else loginError = "Sign-in is not ready yet. Please try again."
+                                    if (!onRequestLogin(activeSource.id)) {
+                                        loginError = "Sign-in is not ready yet. Please try again."
+                                    }
                                 }
                             )
                         }

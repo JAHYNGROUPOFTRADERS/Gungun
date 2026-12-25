@@ -16,8 +16,8 @@ android {
         applicationId = "com.gungun.music"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
-        versionName = "2.5.0"
+        versionCode = 16
+        versionName = "2.5.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -2,11 +2,19 @@ package com.gungun.music.ui.components
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Base64
+import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -27,6 +36,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,10 +44,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.gungun.music.ui.theme.GungunSpacing
 import com.gungun.music.ui.theme.GungunTheme
 import dev.brahmkshatriya.echo.common.helpers.WebViewRequest
@@ -50,9 +61,31 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Full-screen WebView sign-in dialog driven by an Echo [WebViewRequest] (`Cookie`, `Headers`, or `Evaluate`).
- * Intercepts background requests, retries safely when cookies are not yet ready, and automatically
- * closes back into Gungun as soon as sign-in completes without leaving the user on the website.
+ * Decodes an inline `data:text/html` URL (base64 or URL-encoded) into plain HTML.
+ * WebView can block top-level navigations to `data:` URLs on some versions, so the dialog
+ * loads this HTML with [WebView.loadDataWithBaseURL] instead of [WebView.loadUrl].
+ */
+private fun decodeDataHtmlUrl(url: String): String? {
+    if (!url.startsWith("data:", ignoreCase = true)) return null
+    val comma = url.indexOf(',')
+    if (comma <= 5) return null
+    val header = url.substring(5, comma).lowercase()
+    if (!header.startsWith("text/html")) return null
+    val body = url.substring(comma + 1)
+    return runCatching {
+        if (header.contains(";base64")) {
+            String(Base64.decode(body, Base64.DEFAULT), Charsets.UTF_8)
+        } else {
+            Uri.decode(body)
+        }
+    }.getOrNull()
+}
+
+/**
+ * Full-screen WebView sign-in screen driven by an Echo [WebViewRequest] (`Cookie`, `Headers`, or `Evaluate`).
+ * It renders as an in-app overlay in the Activity window (not a Compose Dialog, where WebView can stay
+ * blank on some devices). Intercepts background requests, retries safely when cookies are not yet ready,
+ * and automatically closes back into Gungun as soon as sign-in completes without leaving the user on the website.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -69,7 +102,23 @@ fun EchoWebViewLoginDialog(
     var completingSignIn by remember { mutableStateOf(false) }
     var inFlight by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    val webViewRef = remember { mutableStateOf<WebView?>(null) }
     val intercepted = remember { CopyOnWriteArrayList<NetworkRequest>() }
+
+    BackHandler(enabled = true) { onDismiss() }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching {
+                val view = webViewRef.value
+                webViewRef.value = null
+                view?.stopLoading()
+                view?.removeAllViews()
+                view?.destroy()
+            }
+        }
+    }
 
     fun collectCookieString(url: String): String {
         val cm = CookieManager.getInstance()
@@ -206,16 +255,14 @@ fun EchoWebViewLoginDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(palette.background)
-                .statusBarsPadding()
-        ) {
+        Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -244,27 +291,45 @@ fun EchoWebViewLoginDialog(
                     trackColor = palette.divider
                 )
             }
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+            ) {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clipToBounds(),
                     factory = { ctx ->
-                        WebView(ctx).apply {
+                        val webView = WebView(ctx).apply {
+                            setBackgroundColor(palette.background.toArgb())
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.setSupportMultipleWindows(false)
                             settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.cacheMode =
+                                if (request.dontCache) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
                             val initialUserAgent = request.initialUrl.headers.entries
                                 .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
                                 ?.value
                             if (!initialUserAgent.isNullOrBlank()) {
                                 settings.userAgentString = initialUserAgent
+                            } else if (request.stopUrlRegex.pattern.contains("spotify", ignoreCase = true)) {
+                                // Spotify's web pages expect a desktop browser user agent.
+                                settings.userAgentString =
+                                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
                             }
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
+                            webChromeClient = WebChromeClient()
+
                             webViewClient = object : WebViewClient() {
                                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                     loading = true
+                                    loadError = null
                                     if (request is WebViewRequest.Evaluate) {
                                         request.javascriptToEvaluateOnPageStart?.let { js ->
                                             view?.evaluateJavascript(js, null)
@@ -293,6 +358,35 @@ fun EchoWebViewLoginDialog(
                                     loading = false
                                     val u = url ?: return
                                     tryComplete(view, u, allowEval = true)
+                                }
+
+                                override fun onReceivedError(
+                                    view: WebView?,
+                                    resourceRequest: WebResourceRequest?,
+                                    error: WebResourceError?
+                                ) {
+                                    super.onReceivedError(view, resourceRequest, error)
+                                    if (resourceRequest?.isForMainFrame == true) {
+                                        loading = false
+                                        loadError = error?.description?.toString()
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?: "Could not load the sign-in page."
+                                    }
+                                }
+
+                                override fun onReceivedHttpError(
+                                    view: WebView?,
+                                    resourceRequest: WebResourceRequest?,
+                                    errorResponse: WebResourceResponse?
+                                ) {
+                                    super.onReceivedHttpError(view, resourceRequest, errorResponse)
+                                    if (resourceRequest?.isForMainFrame == true) {
+                                        val code = errorResponse?.statusCode ?: 0
+                                        if (code >= 400) {
+                                            loading = false
+                                            loadError = "Sign-in page returned error $code."
+                                        }
+                                    }
                                 }
 
                                 override fun shouldOverrideUrlLoading(
@@ -327,18 +421,103 @@ fun EchoWebViewLoginDialog(
                                 }
                             }
 
-                            // WebView ignores extra headers on non-HTTP URLs such as data: login pages.
-                            val extraHeaders = if (request.initialUrl.url.startsWith("http", ignoreCase = true)) {
+                            webViewRef.value = this
+                        }
+
+                        val initialUrl = request.initialUrl.url
+                        val inlineHtml = decodeDataHtmlUrl(initialUrl)
+                        if (inlineHtml != null) {
+                            // Extension login pages written as inline HTML (for example Spotify's warning page).
+                            val baseUrl = if (request.stopUrlRegex.pattern.contains("spotify", ignoreCase = true)) {
+                                "https://accounts.spotify.com/"
+                            } else {
+                                "https://example.com/"
+                            }
+                            webView.loadDataWithBaseURL(baseUrl, inlineHtml, "text/html", "utf-8", null)
+                        } else {
+                            val extraHeaders = if (initialUrl.startsWith("http", ignoreCase = true)) {
                                 request.initialUrl.headers.filterKeys {
                                     !it.equals("User-Agent", ignoreCase = true)
                                 }
                             } else {
                                 emptyMap()
                             }
-                            loadUrl(request.initialUrl.url, extraHeaders)
+                            webView.loadUrl(initialUrl, extraHeaders)
+                        }
+
+                        // Wrap the WebView in a FrameLayout with explicit match-parent layout params.
+                        // Compose interop can otherwise measure WebView wrongly and leave it blank.
+                        FrameLayout(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            addView(
+                                webView,
+                                FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                            )
                         }
                     }
                 )
+
+                loadError?.let { message ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(palette.background),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlassCard(elevated = true) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(
+                                    horizontal = GungunSpacing.lg,
+                                    vertical = GungunSpacing.md
+                                )
+                            ) {
+                                Text(
+                                    text = "Sign-in page did not load",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.primaryText
+                                )
+                                Spacer(modifier = Modifier.height(GungunSpacing.xs))
+                                Text(
+                                    text = message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.secondaryText,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(GungunSpacing.md))
+                                GlassButton(
+                                    text = "Retry",
+                                    primary = true,
+                                    onClick = {
+                                        loadError = null
+                                        loading = true
+                                        val view = webViewRef.value ?: return@GlassButton
+                                        val url = request.initialUrl.url
+                                        val html = decodeDataHtmlUrl(url)
+                                        if (html != null) {
+                                            val baseUrl =
+                                                if (request.stopUrlRegex.pattern.contains("spotify", ignoreCase = true)) {
+                                                    "https://accounts.spotify.com/"
+                                                } else {
+                                                    "https://example.com/"
+                                                }
+                                            view.loadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null)
+                                        } else {
+                                            view.reload()
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
                 // Covers the external website as soon as post-login redirect hits stopUrlRegex,
                 // returning the user directly back into Gungun.
