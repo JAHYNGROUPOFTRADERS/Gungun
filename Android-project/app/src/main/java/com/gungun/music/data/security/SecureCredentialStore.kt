@@ -5,7 +5,8 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import org.json.JSONArray
+import com.google.gson.JsonArray
+import com.google.gson.JsonParser
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -127,8 +128,8 @@ class SecureCredentialStore(
 
     fun putStringSet(key: String, value: Set<String>?): Boolean {
         if (value == null) return putString(key, null)
-        val arr = JSONArray()
-        value.forEach { arr.put(it) }
+        val arr = JsonArray()
+        value.forEach { arr.add(it) }
         return putString(key, "$PREFIX_SET${arr}")
     }
 
@@ -136,9 +137,9 @@ class SecureCredentialStore(
         val raw = getString(key) ?: return null
         if (!raw.startsWith(PREFIX_SET)) return null
         return runCatching {
-            val arr = JSONArray(raw.removePrefix(PREFIX_SET))
+            val arr = JsonParser.parseString(raw.removePrefix(PREFIX_SET)).asJsonArray
             val out = LinkedHashSet<String>()
-            for (i in 0 until arr.length()) out += arr.getString(i)
+            for (element in arr) out += element.asString
             out
         }.getOrNull()
     }
@@ -180,8 +181,8 @@ class SecureCredentialStore(
         is Int -> "$PREFIX_INT$raw"
         is Boolean -> "$PREFIX_BOOL$raw"
         is Set<*> -> {
-            val arr = JSONArray()
-            raw.filterIsInstance<String>().forEach { arr.put(it) }
+            val arr = JsonArray()
+            raw.filterIsInstance<String>().forEach { arr.add(it) }
             "$PREFIX_SET$arr"
         }
         else -> raw.toString()
