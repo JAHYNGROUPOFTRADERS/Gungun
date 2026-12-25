@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="logo.png" alt="Gungun Logo" width="160" style="border-radius: 28px;" />
+<img src="logo.png" alt="Stealth Logo" width="160" style="border-radius: 28px;" />
 
-# Gungun
+# Stealth
 
 **Your Music. Your Mood. Your Rules.**
 
@@ -33,14 +33,14 @@ A modern, privacy-first Android music player crafted with **Jetpack Compose**, *
 
 ## App Screenshots (18 Live Captures)
 
-> Captured directly on a physical Android device running **Gungun**.
+> Captured directly on a physical Android device running **Stealth**.
 
 ### 1. Splash, Home & Explore Feed
 
 | Splash Screen | Explore Home (Dark) | Explore Feed (Scrolled) |
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/01_splash.jpg" alt="Splash Screen" width="240" /> | <img src="docs/screenshots/02_explore_home.jpg" alt="Explore Home Dark" width="240" /> | <img src="docs/screenshots/03_home_scrolled.jpg" alt="Explore Feed Scrolled" width="240" /> |
-| Centered custom Gungun logo and wordmark over the warm dark ambient canvas during launch. | Main discovery hub with top search bar, filter chips (`All`, `Your Library`, `Trending`, `History`), refresh & overflow actions, **Song mixes**, and floating glass bottom navigation. | Continuous scrollable feed with album artwork thumbnails, duration labels, quick favorite, add-to-queue, download, and per-track overflow controls. |
+| Centered custom Stealth logo and wordmark over the warm dark ambient canvas during launch. | Main discovery hub with top search bar, filter chips (`All`, `Your Library`, `Trending`, `History`), refresh & overflow actions, **Song mixes**, and floating glass bottom navigation. | Continuous scrollable feed with album artwork thumbnails, duration labels, quick favorite, add-to-queue, download, and per-track overflow controls. |
 
 ### 2. Library Filters, Menus & Track Actions
 
@@ -71,7 +71,7 @@ A modern, privacy-first Android music player crafted with **Jetpack Compose**, *
 | Sources Guide & Actions | Open Source Licenses | Account & About |
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/14_settings_sources_guide.jpg" alt="Settings Sources Guide" width="240" /> | <img src="docs/screenshots/15_open_source_licenses.jpg" alt="Open Source Licenses" width="240" /> | <img src="docs/screenshots/16_account_about.jpg" alt="Account and About" width="240" /> |
-| One-tap **Clear Listening History**, **Open Source Licenses**, and the **Sources Guide** card explaining how to install `.eapk` extensions from GitHub releases. | Transparent license viewer listing **18 verified libraries** with version, Maven coordinates, license name, and upstream source URLs. | Local user profile card (editable display name/age/bio via the pencil button) alongside the **Gungun** About card featuring the app logo and tagline. |
+| One-tap **Clear Listening History**, **Open Source Licenses**, and the **Sources Guide** card explaining how to install `.eapk` extensions from GitHub releases. | Transparent license viewer listing **18 verified libraries** with version, Maven coordinates, license name, and upstream source URLs. | Local user profile card (editable display name/age/bio via the pencil button) alongside the **Stealth** About card featuring the app logo and tagline. |
 
 ### 5. Light Mode Experience
 
@@ -84,13 +84,13 @@ A modern, privacy-first Android music player crafted with **Jetpack Compose**, *
 
 ## Streaming & Extension Architecture
 
-Gungun deliberately ships **without** any built-in online music provider or embedded API keys. Online catalogues are powered by user-installed third-party extension packages:
+Stealth deliberately ships **without** any built-in online music provider or embedded API keys. Online catalogues are powered by user-installed third-party extension packages:
 
 1. **Install** — Open **Explore → Add source** and pick a compatible extension package (`.eapk`, `.apk`, `.jar`, or `.zip`). `ExtensionManager` copies it to app-private storage, validates `gungun-extension.json`, loads it via `DexClassLoader`, and registers it in Room (`extensions` table).
 2. **Browse & Search** — `getTrending()` and `search()` across active extensions are merged into the feed with namespaced IDs (`ext_<extensionId>_<originalId>`).
 3. **Resolve & Stream** — Before playback, `GungunPlayerManager` calls `resolveStreamUrl(track)` to obtain a fresh HTTPS URL and hands it directly to **Media3 ExoPlayer**. Stream URLs are never persisted in the database.
 
-> **Security Note:** Extension code runs inside the app process with Gungun's network and storage permissions. Only install extension packages from sources you trust.
+> **Security Note:** Extension code runs inside the app process with Stealth's network and storage permissions. Only install extension packages from sources you trust.
 
 For the full specification, see [docs/EXTENSIONS.md](docs/EXTENSIONS.md) and [docs/STREAMING_ARCHITECTURE.md](docs/STREAMING_ARCHITECTURE.md).
 
@@ -138,7 +138,7 @@ To run unit tests:
 
 ```text
 Gungun/
-├── logo.png                          # Official Gungun app icon & README logo
+├── logo.png                          # Official Stealth app icon & README logo
 ├── README.md                         # Project overview & 18 device screenshots
 ├── Android-project/                  # Jetpack Compose + Media3 Android app
 │   ├── app/src/main/java/com/gungun/music/

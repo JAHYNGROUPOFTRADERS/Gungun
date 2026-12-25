@@ -44,8 +44,8 @@ import java.util.zip.ZipFile
 import dev.brahmkshatriya.echo.common.models.Track as EchoTrack
 
 /**
- * Adapts an Echo-format [ExtensionClient] (`.eapk` / `.apk`) to Gungun's
- * [GungunMusicExtension] interface so Echo music extensions run inside Gungun.
+ * Adapts an Echo-format [ExtensionClient] (`.eapk` / `.apk`) to Stealth's
+ * [GungunMusicExtension] interface so Echo music extensions run inside Stealth.
  */
 class EchoExtensionAdapter(
     override val id: String,
@@ -398,7 +398,7 @@ class EchoExtensionAdapter(
 
     /**
      * Resolves a shared Spotify link (track, album, playlist, artist or Liked Songs)
-     * into a Gungun collection and its playable tracks.
+     * into a Stealth collection and its playable tracks.
      */
     suspend fun loadLinkContent(url: String): Pair<SourceCollection?, List<Track>>? {
         ensureInitialized()

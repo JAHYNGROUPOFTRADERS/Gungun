@@ -16,8 +16,8 @@ android {
         applicationId = "com.gungun.music"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
-        versionName = "2.6.0"
+        versionCode = 20
+        versionName = "2.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -103,7 +103,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
-    // Echo common extension API (lets Gungun load Echo-style .eapk extensions)
+    // Echo common extension API (lets Stealth load Echo-style .eapk extensions)
     implementation("dev.brahmkshatriya.echo:common-android:1.0.0")
 
     // DataStore

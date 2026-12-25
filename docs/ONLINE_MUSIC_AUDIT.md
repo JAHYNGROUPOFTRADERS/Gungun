@@ -1,4 +1,4 @@
-# Online Music Audit — Gungun
+# Online Music Audit — Stealth
 
 ## Current Architecture
 - `domain/model/MusicModels.kt` defines `SourceType` (`LOCAL`, `EXTENSION`) and `Track.isOnline`.

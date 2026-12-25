@@ -141,7 +141,7 @@ fun LibraryScreen(
             EmptyState(
                 icon = Icons.Rounded.LibraryMusic,
                 title = "Audio permission required",
-                message = "Grant permission so Gungun can scan songs, albums, artists, and folders on your phone.",
+                message = "Grant permission so Stealth can scan songs, albums, artists, and folders on your phone.",
                 actionLabel = "Grant Permission",
                 onActionClick = onRequestPermission,
                 modifier = Modifier.weight(1f)

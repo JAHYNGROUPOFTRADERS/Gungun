@@ -262,7 +262,7 @@ fun OpenSourceLicensesScreen(
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "Note: Third-party streaming packages containing FFmpegKit, jsoup, BouncyCastle, and script engines were removed from Gungun's bundled assets.",
+                            text = "Note: Third-party streaming packages containing FFmpegKit, jsoup, BouncyCastle, and script engines were removed from Stealth's bundled assets.",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.secondaryText
                         )

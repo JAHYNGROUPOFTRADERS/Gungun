@@ -1,7 +1,7 @@
-# ProGuard rules for Gungun
+# ProGuard rules for Stealth
 
 # Extension packages are loaded at runtime with DexClassLoader and link against
-# the Echo common API and Gungun's extension interface by name. Keep that API
+# the Echo common API and Stealth's extension interface by name. Keep that API
 # surface unobfuscated so installed extensions keep working in release builds.
 -keep class dev.brahmkshatriya.echo.** { *; }
 -keep interface com.gungun.music.extension.** { *; }

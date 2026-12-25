@@ -1,7 +1,7 @@
 # API Configuration & Streaming Architecture
 
 ## Online music through extensions
-Gungun has no built-in online provider and no API keys. Online catalogues are third-party extension packages that the user installs from Explore with the **+** button. See `docs/EXTENSIONS.md` for the package format and interface.
+Stealth has no built-in online provider and no API keys. Online catalogues are third-party extension packages that the user installs from Explore with the **+** button. See `docs/EXTENSIONS.md` for the package format and interface.
 
 ## Streaming Flow
 1. User installs an extension package (`.apk`, `.jar` or `.zip`) in Explore.
