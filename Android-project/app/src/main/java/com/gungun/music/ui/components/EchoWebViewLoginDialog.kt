@@ -119,6 +119,12 @@ fun EchoWebViewLoginDialog(
     var completed by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var googleBlocked by remember { mutableStateOf(false) }
+    // Google blocks OAuth inside app WebViews for Spotify, so only the Spotify flow
+    // stops Google sign-in and shows guidance. Other sources (for example YouTube)
+    // keep their normal WebView sign-in flow.
+    val spotifyFlow = remember(request) {
+        request.stopUrlRegex.pattern.contains("spotify", ignoreCase = true)
+    }
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
     val intercepted = remember { CopyOnWriteArrayList<NetworkRequest>() }
 
@@ -327,7 +333,6 @@ fun EchoWebViewLoginDialog(
                             settings.allowContentAccess = false
                             settings.cacheMode =
                                 if (request.dontCache) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
-                            val spotifyFlow = request.stopUrlRegex.pattern.contains("spotify", ignoreCase = true)
                             val initialUserAgent = request.initialUrl.headers.entries
                                 .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
                                 ?.value
@@ -353,7 +358,7 @@ fun EchoWebViewLoginDialog(
                                         }
                                     }
                                     val u = url ?: return
-                                    if (isGoogleAuthUrl(u)) {
+                                    if (spotifyFlow && isGoogleAuthUrl(u)) {
                                         googleBlocked = true
                                         loading = false
                                         view?.stopLoading()
@@ -417,7 +422,7 @@ fun EchoWebViewLoginDialog(
                                     resourceRequest: WebResourceRequest?
                                 ): Boolean {
                                     val u = resourceRequest?.url?.toString() ?: return false
-                                    if (isGoogleAuthUrl(u)) {
+                                    if (spotifyFlow && isGoogleAuthUrl(u)) {
                                         // Google blocks OAuth inside embedded WebViews. Stop the
                                         // navigation and explain how to sign in instead.
                                         loading = false
@@ -457,8 +462,8 @@ fun EchoWebViewLoginDialog(
                         val initialUrl = request.initialUrl.url
                         val inlineHtml = decodeDataHtmlUrl(initialUrl)
                         if (inlineHtml != null) {
-                            // Extension login pages written as inline HTML (for example Spotify's warning page).
-                            val baseUrl = if (request.stopUrlRegex.pattern.contains("spotify", ignoreCase = true)) {
+                            // Extension login pages written as inline HTML.
+                            val baseUrl = if (spotifyFlow) {
                                 "https://accounts.spotify.com/"
                             } else {
                                 "https://example.com/"
@@ -533,7 +538,7 @@ fun EchoWebViewLoginDialog(
                                         val html = decodeDataHtmlUrl(url)
                                         if (html != null) {
                                             val baseUrl =
-                                                if (request.stopUrlRegex.pattern.contains("spotify", ignoreCase = true)) {
+                                                if (spotifyFlow) {
                                                     "https://accounts.spotify.com/"
                                                 } else {
                                                     "https://example.com/"
