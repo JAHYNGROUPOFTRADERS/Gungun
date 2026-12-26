@@ -116,3 +116,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
+
+// Phase 1: CI runs testDebugUnitTest; make it also run the :core tests.
+tasks.named("testDebugUnitTest") {
+    dependsOn(":core:test")
+}
