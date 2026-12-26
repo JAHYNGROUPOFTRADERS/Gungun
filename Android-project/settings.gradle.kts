@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Stereo"
-include(":app")
+include(":app", ":core")
