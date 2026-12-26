@@ -236,7 +236,10 @@ fun NowPlayingScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             // Error banner if any
-            if (playback.errorMessage != null) {
+            // Local capture: errorMessage is a public API property in :core,
+            // so smart cast on playback.errorMessage is not possible here.
+            val errorMessage = playback.errorMessage
+            if (errorMessage != null) {
                 GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -244,7 +247,7 @@ fun NowPlayingScreen(
                     contentPadding = PaddingValues(GungunSpacing.sm)
                 ) {
                     Text(
-                        text = playback.errorMessage,
+                        text = errorMessage,
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.error
                     )
@@ -314,9 +317,10 @@ fun NowPlayingScreen(
                             color = palette.primaryText
                         )
                     }
-                    if (playback.sleepTimerRemainingMs != null) {
+                    val sleepTimerRemainingMs = playback.sleepTimerRemainingMs
+                    if (sleepTimerRemainingMs != null) {
                         GlassPillBadge(
-                            text = "Sleep ${formatDurationMs(playback.sleepTimerRemainingMs)}",
+                            text = "Sleep ${formatDurationMs(sleepTimerRemainingMs)}",
                             color = palette.warning
                         )
                     }
