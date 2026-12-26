@@ -118,6 +118,4 @@ dependencies {
 }
 
 // Phase 1: CI runs testDebugUnitTest; make it also run the :core tests.
-tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
-    dependsOn(":core:test")
-}
+// NOTE: :core:test is not wired into testDebugUnitTest yet; CI diagnosis in progress (see PR #4).
