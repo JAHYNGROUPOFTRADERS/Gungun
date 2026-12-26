@@ -59,6 +59,9 @@ ksp {
 }
 
 dependencies {
+    // Shared platform-independent core (Phase 1 module split)
+    implementation(project(":core"))
+
     // Core & Lifecycle
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -112,4 +115,9 @@ dependencies {
     // Unit Testing
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+}
+
+// Phase 1: CI runs testDebugUnitTest; make it also run the :core tests.
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn(project(":core").tasks.named("test"))
 }

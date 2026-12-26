@@ -40,7 +40,7 @@ class GungunPlayerManager(
     private val repository: LibraryRepository,
     private val streamingResolver: StreamingResolver? = null,
     private val shuffleEngine: SmartShuffleEngine = SmartShuffleEngine()
-) {
+) : StereoPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -58,7 +58,7 @@ class GungunPlayerManager(
     private var lastRetriedOnlineTrackId: String? = null
 
     private val _state = MutableStateFlow(PlaybackState())
-    val state: StateFlow<PlaybackState> = _state.asStateFlow()
+    override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -144,7 +144,7 @@ class GungunPlayerManager(
         }
     }
 
-    fun connect() {
+    override fun connect() {
         if (controllerFuture != null) return
         val token = SessionToken(context, ComponentName(context, GungunPlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
@@ -163,13 +163,13 @@ class GungunPlayerManager(
         )
     }
 
-    fun playTracks(
+    override fun playTracks(
         tracks: List<Track>,
-        startIndex: Int = 0,
-        shuffle: Boolean = false,
-        shuffleMode: ShuffleMode = _state.value.shuffleMode,
-        favoriteIds: Set<String> = emptySet(),
-        shuffleConfig: ShuffleConfig = ShuffleConfig()
+        startIndex: Int,
+        shuffle: Boolean,
+        shuffleMode: ShuffleMode,
+        favoriteIds: Set<String>,
+        shuffleConfig: ShuffleConfig
     ) {
         if (tracks.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, tracks.lastIndex)
@@ -308,7 +308,7 @@ class GungunPlayerManager(
         }
     }
 
-    fun togglePlayPause() {
+    override fun togglePlayPause() {
         val mc = controller ?: return
         if (mc.isPlaying) {
             mc.pause()
@@ -324,14 +324,14 @@ class GungunPlayerManager(
         }
     }
 
-    fun seekTo(positionMs: Long) {
+    override fun seekTo(positionMs: Long) {
         val mc = controller ?: return
         val clamped = positionMs.coerceIn(0L, _state.value.durationMs.coerceAtLeast(0L))
         mc.seekTo(clamped)
         _state.update { it.copy(positionMs = clamped) }
     }
 
-    fun seekToNext() {
+    override fun seekToNext() {
         val queue = _state.value.queue
         if (queue.isEmpty()) return
         val prev = _state.value.currentTrack
@@ -346,7 +346,7 @@ class GungunPlayerManager(
         playQueueIndex(nextIdx)
     }
 
-    fun seekToPrevious() {
+    override fun seekToPrevious() {
         val mc = controller
         if (mc != null && mc.currentPosition > 4_000L) {
             mc.seekTo(0L)
@@ -359,13 +359,13 @@ class GungunPlayerManager(
         }
     }
 
-    fun skipToQueueIndex(index: Int) {
+    override fun skipToQueueIndex(index: Int) {
         if (index in _state.value.queue.indices) {
             playQueueIndex(index)
         }
     }
 
-    fun cycleRepeatMode() {
+    override fun cycleRepeatMode() {
         val next = when (_state.value.repeatMode) {
             RepeatMode.OFF -> RepeatMode.ALL
             RepeatMode.ALL -> RepeatMode.ONE
@@ -379,11 +379,11 @@ class GungunPlayerManager(
         _state.update { it.copy(repeatMode = next) }
     }
 
-    fun applyShuffleMode(
+    override fun applyShuffleMode(
         mode: ShuffleMode,
-        favoriteIds: Set<String> = emptySet(),
-        config: ShuffleConfig = ShuffleConfig(),
-        enableShuffle: Boolean = true
+        favoriteIds: Set<String>,
+        config: ShuffleConfig,
+        enableShuffle: Boolean
     ) {
         val currentQueue = _state.value.queue
         if (currentQueue.isEmpty()) {
@@ -419,10 +419,10 @@ class GungunPlayerManager(
         scope.launch { repository.saveQueue(shuffled.filter { !it.isOnline }.map { it.id }) }
     }
 
-    fun addToQueue(track: Track) {
+    override fun addToQueue(track: Track) {
         trackById[track.id] = track
         if (_state.value.queue.isEmpty()) {
-            playTracks(listOf(track), 0)
+            playTracks(listOf(track), 0, shuffleMode = _state.value.shuffleMode)
             return
         }
         val updated = _state.value.queue + track
@@ -434,11 +434,11 @@ class GungunPlayerManager(
         scope.launch { repository.saveQueue(updated.filter { !it.isOnline }.map { it.id }) }
     }
 
-    fun playNext(track: Track) {
+    override fun playNext(track: Track) {
         trackById[track.id] = track
         val currentIdx = _state.value.currentIndex
         if (_state.value.queue.isEmpty() || currentIdx < 0) {
-            playTracks(listOf(track), 0)
+            playTracks(listOf(track), 0, shuffleMode = _state.value.shuffleMode)
             return
         }
         val insertAt = (currentIdx + 1).coerceAtMost(_state.value.queue.size)
@@ -451,7 +451,7 @@ class GungunPlayerManager(
         scope.launch { repository.saveQueue(updated.filter { !it.isOnline }.map { it.id }) }
     }
 
-    fun removeFromQueue(index: Int) {
+    override fun removeFromQueue(index: Int) {
         val current = _state.value.queue
         if (index !in current.indices) return
         val wasCurrent = index == _state.value.currentIndex
@@ -480,7 +480,7 @@ class GungunPlayerManager(
         scope.launch { repository.saveQueue(updated.filter { !it.isOnline }.map { it.id }) }
     }
 
-    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+    override fun moveQueueItem(fromIndex: Int, toIndex: Int) {
         val current = _state.value.queue
         if (fromIndex !in current.indices || toIndex !in current.indices || fromIndex == toIndex) return
         val updated = current.toMutableList()
@@ -496,7 +496,7 @@ class GungunPlayerManager(
         scope.launch { repository.saveQueue(updated.filter { !it.isOnline }.map { it.id }) }
     }
 
-    fun clearQueue() {
+    override fun clearQueue() {
         resolveJob?.cancel()
         controller?.clearMediaItems()
         _state.update {
@@ -509,13 +509,13 @@ class GungunPlayerManager(
         scope.launch { repository.saveQueue(emptyList()) }
     }
 
-    fun setPlaybackSpeed(speed: Float) {
+    override fun setPlaybackSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.5f, 2.0f)
         controller?.setPlaybackSpeed(clamped)
         _state.update { it.copy(playbackSpeed = clamped) }
     }
 
-    fun setSleepTimerMinutes(minutes: Int?) {
+    override fun setSleepTimerMinutes(minutes: Int?) {
         sleepTimerJob?.cancel()
         if (minutes == null || minutes <= 0) {
             _state.update { it.copy(sleepTimerRemainingMs = null) }
@@ -536,7 +536,7 @@ class GungunPlayerManager(
         }
     }
 
-    fun dismissError() {
+    override fun dismissError() {
         _state.update { it.copy(errorMessage = null) }
     }
 
@@ -592,7 +592,7 @@ class GungunPlayerManager(
         lastPlayedAtMs = lastPlayedAtMs
     )
 
-    fun release() {
+    override fun release() {
         resolveJob?.cancel()
         stopProgressLoop()
         sleepTimerJob?.cancel()
