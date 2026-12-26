@@ -59,6 +59,9 @@ ksp {
 }
 
 dependencies {
+    // Shared platform-independent core (Phase 1 module split)
+    implementation(project(":core"))
+
     // Core & Lifecycle
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
