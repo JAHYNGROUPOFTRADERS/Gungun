@@ -3,8 +3,11 @@
 // depend on it without risk; the code has no Android imports and is written
 // to move into a KMP commonMain source set in a later phase, where the
 // desktop (Linux/Windows) target will reuse it unchanged.
+import org.gradle.api.tasks.testing.Test
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    `java-library`
 }
 
 kotlin {
@@ -12,12 +15,13 @@ kotlin {
 }
 
 dependencies {
-    implementation(libs.kotlinx.coroutines.core)
+    // StereoPlayer exposes StateFlow in its public API
+    api(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-tasks.test {
+tasks.withType<Test>().configureEach {
     useJUnit()
 }
