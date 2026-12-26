@@ -23,7 +23,6 @@ import com.gungun.music.domain.model.Track
 import com.gungun.music.domain.shuffle.ShuffleConfig
 import com.gungun.music.domain.shuffle.ShuffleTrack
 import com.gungun.music.domain.shuffle.SmartShuffleEngine
-import com.gungun.music.player.StereoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
